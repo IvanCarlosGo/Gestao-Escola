@@ -37,6 +37,18 @@
           <div class="mini-stat"><span class="mini-stat-label">Com erros</span><span class="mini-stat-value <%= r.erro ? 'text-danger' : '' %>"><%= r.erro %></span></div>
         </div>
 
+        <% if (locals.leitura) { %>
+          <%# Horário em grelha (PDF/Excel por professor): o que foi lido do ficheiro %>
+          <div class="alert alert-info previa-avisos">
+            <i class="fa-solid fa-table-cells"></i>
+            <div>
+              <strong>Horário em grelha</strong><% if (leitura.professores.length) { %> de <%= leitura.professores.join(', ') %><% } %>:
+              <%= analise.linhas.length %> aula(s) encontradas (aulas iguais seguidas contam como uma aula de vários tempos).
+              <% if (leitura.avisos.length) { %><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul><% } %>
+            </div>
+          </div>
+        <% } %>
+
         <% if (!ehProf && r.conflitosComAtual && !opcoes.substituir) { %>
           <%# As aulas já gravadas (ex: de uma importação anterior) chocam com o ficheiro: propor substituí-las %>
           <div class="alert alert-warning previa-avisos">

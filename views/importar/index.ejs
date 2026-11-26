@@ -77,7 +77,7 @@ Maria Costa"></textarea>
               <span class="import-num">2</span>
               <div>
                 <h3>Horários</h3>
-                <p>As aulas de cada turma: dia, hora, disciplina, professor e sala.</p>
+                <p>As aulas de cada turma: dia, hora, disciplina, professor e sala. Aceita o modelo em lista ou o <strong>horário do professor em grelha</strong> (PDF ou Excel).</p>
               </div>
             </div>
 
@@ -90,11 +90,28 @@ Maria Costa"></textarea>
               <li><strong>Carregue o ficheiro</strong> e confirme na pré-visualização.</li>
             </ol>
 
+            <div class="info-box import-grelha-info">
+              <i class="fa-solid fa-table-cells"></i>
+              <span>
+                <strong>Também pode carregar o horário do professor em grelha</strong> (PDF exportado do Word/Excel, ou o próprio Excel):
+                horas nas linhas (ex.: 7:30-8:20), dias nas colunas (2ª Feira… 6ª Feira) e, em cada aula, <em>turma - disciplina - sala</em>
+                (ex.: 10º ASBD1 - ICS - S19). Aulas iguais seguidas contam como uma aula de 2 tempos; "Coord" e outras notas são ignoradas.
+                Fotografias e digitalizações não servem: o PDF tem de ter texto.
+              </span>
+            </div>
+
             <form method="POST" action="/importar/horarios/previa" enctype="multipart/form-data" class="import-form">
               <label class="ficheiro-campo">
-                <input type="file" name="ficheiro" accept=".xlsx,.csv" required>
-                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx) ou CSV</span>
+                <input type="file" name="ficheiro" accept=".xlsx,.csv,.pdf" required>
+                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx), CSV ou PDF</span>
               </label>
+              <div class="form-group import-professor">
+                <label for="importProfessor">Professor do horário <small class="hint">(só para o horário em grelha de um professor)</small></label>
+                <select name="professor_id" id="importProfessor">
+                  <option value="">Detetar no ficheiro (campo "Professor")</option>
+                  <% professores.forEach((p) => { %><option value="<%= p.id %>"><%= p.nome %></option><% }) %>
+                </select>
+              </div>
               <label class="checkbox-row">
                 <input type="checkbox" name="criar_em_falta" value="1" checked>
                 <span>Criar as disciplinas e turmas que ainda não existem</span>

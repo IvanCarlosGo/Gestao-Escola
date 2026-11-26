@@ -26,7 +26,13 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
   const profPorNome = new Map();
   cat.professores.forEach((p) => profPorNome.set(chave(p.nome), [...(profPorNome.get(chave(p.nome)) || []), p]));
 
-  function professor(texto, erros) {
+  // "Ivan Carlos Andrade Tavares Gonçalves" -> "ivan|goncalves" (primeiro e último nome)
+  const pontas = (nome) => {
+    const p = chave(nome).split(' ').filter(Boolean);
+    return p.length >= 2 ? `${p[0]}|${p[p.length - 1]}` : null;
+  };
+
+  function professor(texto, erros, avisos = []) {
     const t = limpo(texto);
     if (EMAIL_VALIDO.test(t)) {
       const p = profPorEmail.get(t.toLowerCase());
@@ -37,6 +43,13 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
       if (mesmos.length > 1) {
         erros.push(`Há ${mesmos.length} professores chamados "${t}": escreva o email do professor em vez do nome.`);
         return null;
+      }
+      // Nome completo no ficheiro e abreviado na escola (ou vice-versa): mesmo primeiro e último nome
+      const k = pontas(t);
+      const parecidos = k ? cat.professores.filter((p) => pontas(p.nome) === k) : [];
+      if (parecidos.length === 1) {
+        avisos.push(`"${t}" foi associado ao professor ${parecidos[0].nome} (mesmo primeiro e último nome).`);
+        return { id: parecidos[0].id, nome: parecidos[0].nome };
       }
     }
     if (opcoes.criarProfessores && !EMAIL_VALIDO.test(t)) return { nova: true, nome: t };
@@ -55,7 +68,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
 
     const turma = resolver.turma(l.turma, erros);
     const disciplina = resolver.disciplina(l.disciplina, erros);
-    const prof = professor(l.professor, erros);
+    const prof = professor(l.professor, erros, avisos);
     const dia = normalizarDia(l.dia);
     if (!dia) erros.push(`Dia "${l.dia}" inválido (use segunda a sexta).`);
 

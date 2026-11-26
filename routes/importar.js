@@ -7,18 +7,20 @@ const { lerFicheiro, lerTexto, mapearLinhas, sanitizarLinhas } = require('../con
 const { analisarProfessores, gravarProfessores } = require('../config/importacao/professores');
 const { analisarHorarios, gravarHorarios } = require('../config/importacao/horarios');
 const { gerarModelo } = require('../config/importacao/modelos');
+const { lerGrelha } = require('../config/importacao/grelha');
+const { pool } = require('../config/db');
 
 const TIPOS = {
   professores: { analisar: analisarProfessores, gravar: gravarProfessores, titulo: 'Professores', destino: '/professores' },
   horarios: { analisar: analisarHorarios, gravar: gravarHorarios, titulo: 'Horários', destino: '/horarios' }
 };
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
 // Recebe o ficheiro sem rebentar a página quando é grande demais
 function receberFicheiro(req, res, next) {
   upload.single('ficheiro')(req, res, (err) => {
-    if (err) req.erroUpload = err.code === 'LIMIT_FILE_SIZE' ? 'O ficheiro tem mais de 2 MB.' : 'Não foi possível receber o ficheiro.';
+    if (err) req.erroUpload = err.code === 'LIMIT_FILE_SIZE' ? 'O ficheiro tem mais de 5 MB.' : 'Não foi possível receber o ficheiro.';
     next();
   });
 }
@@ -29,17 +31,28 @@ const opcoesDoPedido = (body) => ({
   substituir: body.substituir === '1'
 });
 
-function renderInicio(res, extra = {}) {
+async function renderInicio(res, extra = {}) {
+  // Professores da escola, para escolher o dono de um horário em grelha (PDF/Excel por professor)
+  const [professores] = await pool.query(
+    'SELECT id, nome FROM professores WHERE escola_id = ? AND ativo = 1 ORDER BY nome', [res.locals.escola.id]
+  );
   res.render('importar/index', {
     pageTitle: 'Importar dados',
     activePage: 'importar',
+    professores,
     success: null,
     error: null,
     ...extra
   });
 }
 
-router.get('/', (req, res) => renderInicio(res, { success: req.query.success || null }));
+router.get('/', async (req, res, next) => {
+  try {
+    await renderInicio(res, { success: req.query.success || null });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // MODELOS .xlsx (já com as disciplinas, turmas e professores da escola)
 router.get('/modelo/:tipo', async (req, res, next) => {
@@ -62,19 +75,46 @@ router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
     const tipo = req.params.tipo;
     const def = TIPOS[tipo];
     if (!def) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
-    if (req.erroUpload) return renderInicio(res.status(400), { error: req.erroUpload });
+    if (req.erroUpload) return await renderInicio(res.status(400), { error: req.erroUpload });
 
     let tabela;
     let origem;
+    let leitura = null; // horário em grelha: avisos da leitura e professores encontrados
+
+    // Horário em grelha por professor (PDF, ou Excel nesse formato)
+    if (tipo === 'horarios' && req.file && req.file.size) {
+      let professor = '';
+      if (req.body.professor_id) {
+        const [[p]] = await pool.query('SELECT nome, email FROM professores WHERE id = ? AND escola_id = ?', [req.body.professor_id, req.escolaId]);
+        if (p) professor = p.email || p.nome;
+      }
+      const grelha = await lerGrelha(req.file, { professor });
+      if (grelha && grelha.erro) return await renderInicio(res.status(400), { error: grelha.erro });
+      if (grelha) {
+        const opcoes = opcoesDoPedido(req.body);
+        leitura = { avisos: grelha.avisos, professores: grelha.professores };
+        return res.render('importar/previa', {
+          pageTitle: `Pré-visualização · ${def.titulo}`,
+          activePage: 'importar',
+          tipo,
+          origem: req.file.originalname,
+          opcoes,
+          leitura,
+          analise: await def.analisar(req.escolaId, grelha.linhas, opcoes),
+          dados: JSON.stringify(grelha.linhas)
+        });
+      }
+    }
+
     if (req.file && req.file.size) {
       const lido = await lerFicheiro(req.file, tipo);
-      if (lido.erro) return renderInicio(res.status(400), { error: lido.erro });
+      if (lido.erro) return await renderInicio(res.status(400), { error: lido.erro });
       tabela = lido.tabela;
       origem = req.file.originalname;
     } else if (req.body.dados) {
       // Voltar a analisar as linhas já lidas (ex: ligar "substituir" a partir da pré-visualização)
       const linhas = sanitizarLinhas(tipo, req.body.dados);
-      if (!linhas || !linhas.length) return renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
+      if (!linhas || !linhas.length) return await renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
       const opcoes = opcoesDoPedido(req.body);
       return res.render('importar/previa', {
         pageTitle: `Pré-visualização · ${def.titulo}`,
@@ -89,12 +129,12 @@ router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
       tabela = lerTexto(req.body.texto);
       origem = 'Lista colada';
     } else {
-      return renderInicio(res.status(400), { error: 'Escolha um ficheiro (ou cole uma lista) antes de continuar.' });
+      return await renderInicio(res.status(400), { error: 'Escolha um ficheiro (ou cole uma lista) antes de continuar.' });
     }
 
     const { linhas, erro } = mapearLinhas(tipo, tabela, { colado: origem === 'Lista colada' });
-    if (erro) return renderInicio(res.status(400), { error: erro });
-    if (!linhas.length) return renderInicio(res.status(400), { error: 'Não encontrei linhas com dados. Confirme que preencheu a folha certa do modelo.' });
+    if (erro) return await renderInicio(res.status(400), { error: erro });
+    if (!linhas.length) return await renderInicio(res.status(400), { error: 'Não encontrei linhas com dados. Confirme que preencheu a folha certa do modelo.' });
 
     const opcoes = opcoesDoPedido(req.body);
     const analise = await def.analisar(req.escolaId, linhas, opcoes);
@@ -121,10 +161,10 @@ router.post('/:tipo/confirmar', async (req, res, next) => {
     if (!def) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
 
     const linhas = sanitizarLinhas(tipo, req.body.dados);
-    if (!linhas || !linhas.length) return renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
+    if (!linhas || !linhas.length) return await renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
 
     const analise = await def.analisar(req.escolaId, linhas, opcoesDoPedido(req.body));
-    if (!analise.resumo.validas) return renderInicio(res.status(400), { error: 'Não há linhas válidas para importar.' });
+    if (!analise.resumo.validas) return await renderInicio(res.status(400), { error: 'Não há linhas válidas para importar.' });
 
     const c = await def.gravar(req.escolaId, analise);
     const partes = tipo === 'professores'
