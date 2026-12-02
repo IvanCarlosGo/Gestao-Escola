@@ -4,6 +4,7 @@ const PDFDocument = require('pdfkit');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { temaDaCor, COR_PADRAO } = require('../config/cores');
+const { MARCA } = require('../config/marca');
 
 const PASTA_PUBLICA = path.join(__dirname, '..', 'public');
 
@@ -268,7 +269,7 @@ router.get('/exportar.pdf', async (req, res, next) => {
       doc.switchToPage(i);
       const yRodape = doc.page.height - doc.page.margins.bottom - 12;
       doc.fillColor(CINZA).font('Helvetica').fontSize(8)
-        .text(`${NOME_ESCOLA} · Gestão de Faltas`, esq, yRodape, { width: largura / 2, lineBreak: false })
+        .text(`${NOME_ESCOLA} · Gerado com ${MARCA.nome}`, esq, yRodape, { width: largura / 2, lineBreak: false })
         .text(`Página ${i + 1} de ${paginas.count}`, esq + largura / 2, yRodape, { width: largura / 2, align: 'right', lineBreak: false });
     }
 

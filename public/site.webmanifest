@@ -1,0 +1,16 @@
+{
+  "name": "Assídua",
+  "short_name": "Assídua",
+  "description": "Gestão da assiduidade dos professores. Cada aula conta.",
+  "lang": "pt",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1B4BC2",
+  "theme_color": "#1B4BC2",
+  "icons": [
+    { "src": "/img/marca/simbolo-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/marca/simbolo-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/img/marca/simbolo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/img/marca/simbolo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

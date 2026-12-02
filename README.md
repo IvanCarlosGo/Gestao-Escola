@@ -20,6 +20,7 @@ Plataforma para gerir professores, turmas, disciplinas, horários e faltas de v�
 - **Cores:** Azul Atlântico `#1B4BC2` (principal) · Azul-tinta `#0E1F4D` (fundos escuros) · Amarelo Sol `#F6B900` (acento, das estrelas da bandeira de Cabo Verde) · Névoa `#E8EEFB`
 - **Letra:** Plus Jakarta Sans ExtraBold no nome da marca; Inter na interface web
 - **Onde mudar:** [`config/marca.js`](config/marca.js) (web) e `lib/config/marca.dart` (app móvel)
+- **Ícones e ecrãs de abertura:** gerados a partir do símbolo por [`tools/marca/gerar-icones.js`](tools/marca/gerar-icones.js) (`npm run marca:icones`, sem dependências) — favicon, ícones PWA e `site.webmanifest` do site; na app móvel, ícone Android (clássico e adaptável), iOS, macOS, Windows e web, e o ecrã de abertura nativo (Android ≤ 11, Android 12+ e iOS: símbolo sobre Azul Atlântico). A app continua essa abertura com uma animação que revela o nome e o slogan antes do login.
 
 **Stack:** Node.js + Express · EJS · MySQL 8 (Docker) · Chart.js
 
