@@ -5,6 +5,7 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { temaDaCor, COR_PADRAO } = require('../config/cores');
 const { MARCA } = require('../config/marca');
+const { diasDeFalta, equivalenciaDias } = require('../config/faltas');
 
 const PASTA_PUBLICA = path.join(__dirname, '..', 'public');
 
@@ -14,32 +15,24 @@ function ficheiroLogo(logo) {
   return path.join(PASTA_PUBLICA, logo);
 }
 
+// Data da BD (Date ou texto) em AAAA-MM-DD, sem desvios de fuso
+const isoData = (d) => (d instanceof Date
+  ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  : String(d).slice(0, 10));
+
 const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 
-// Filtros partilhados pelo PDF e pelo CSV (período, professor, estado)
-async function obterFaltasFiltradas(escolaId, query) {
+// Filtros partilhados pelo PDF e pelo CSV (período, professor, estado); soFaltas deixa os atrasos de fora
+async function obterFaltasFiltradas(escolaId, query, { soFaltas = false } = {}) {
   const { data_inicio, data_fim, professor_id, estado } = query;
   let where = ' WHERE f.escola_id = ? ';
   const params = [escolaId];
-  const descricao = [];
-
+  if (soFaltas) where += " AND f.tipo = 'falta' ";
   if (data_inicio) { where += ' AND f.data_falta >= ? '; params.push(data_inicio); }
   if (data_fim) { where += ' AND f.data_falta <= ? '; params.push(data_fim); }
-  if (data_inicio || data_fim) {
-    descricao.push(`Período: ${data_inicio ? dataPt(data_inicio) : 'início'} a ${data_fim ? dataPt(data_fim) : 'hoje'}`);
-  } else {
-    descricao.push('Período: todas as datas');
-  }
-
-  if (professor_id) {
-    where += ' AND f.professor_id = ? ';
-    params.push(professor_id);
-    const [[prof]] = await pool.query('SELECT nome FROM professores WHERE id = ? AND escola_id = ?', [professor_id, escolaId]);
-    if (prof) descricao.push(`Professor: ${prof.nome}`);
-  }
-
-  if (estado === 'justificada') { where += ' AND f.justificada = 1 '; descricao.push('Estado: justificadas'); }
-  if (estado === 'injustificada') { where += ' AND f.justificada = 0 '; descricao.push('Estado: não justificadas'); }
+  if (professor_id) { where += ' AND f.professor_id = ? '; params.push(professor_id); }
+  if (estado === 'justificada') where += ' AND f.justificada = 1 ';
+  if (estado === 'injustificada') where += ' AND f.justificada = 0 ';
 
   const [faltas] = await pool.query(
     `SELECT f.*, p.nome AS professor
@@ -50,7 +43,7 @@ async function obterFaltasFiltradas(escolaId, query) {
     params
   );
 
-  return { faltas, descricao };
+  return { faltas };
 }
 
 function sufixoFicheiro(query) {
@@ -66,9 +59,9 @@ router.get('/', async (req, res, next) => {
         (SELECT COUNT(*) FROM professores WHERE escola_id = ? AND ativo = 1) AS totalProfessores,
         (SELECT COUNT(*) FROM turmas WHERE escola_id = ?) AS totalTurmas,
         (SELECT COUNT(*) FROM disciplinas WHERE escola_id = ?) AS totalDisciplinas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ?) AS totalFaltas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND justificada = 1) AS totalJustificadas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND YEAR(data_falta) = YEAR(CURDATE())) AS totalFaltasAno
+        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta') AS totalFaltas,
+        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta' AND justificada = 1) AS totalJustificadas,
+        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta' AND YEAR(data_falta) = YEAR(CURDATE())) AS totalFaltasAno
     `, [e, e, e, e, e, e]);
 
     const [porDisciplina] = await pool.query(`
@@ -133,22 +126,50 @@ router.get('/exportar.csv', async (req, res, next) => {
   }
 });
 
-// EXPORTAR PDF (resumo + faltas por professor + lista detalhada)
+// EXPORTAR PDF — relatório limpo: todos os professores, as datas em que faltaram,
+// o total de faltas e a equivalência em dias (5 faltas = 1 dia). Os atrasos não entram.
 router.get('/exportar.pdf', async (req, res, next) => {
   try {
-    const { faltas, descricao } = await obterFaltasFiltradas(req.escolaId, req.query);
+    const { faltas } = await obterFaltasFiltradas(req.escolaId, req.query, { soFaltas: true });
 
-    const total = faltas.length;
-    const justificadas = faltas.filter((f) => f.justificada).length;
-    const naoJustificadas = total - justificadas;
-    const taxa = total ? Math.round((justificadas / total) * 100) : 0;
+    // Todos os professores ativos (ou só o escolhido) + inativos que tenham faltas no período
+    let sqlProf = 'SELECT id, nome, ativo FROM professores WHERE escola_id = ?';
+    const paramsProf = [req.escolaId];
+    if (req.query.professor_id) { sqlProf += ' AND id = ?'; paramsProf.push(req.query.professor_id); }
+    const [professores] = await pool.query(`${sqlProf} ORDER BY nome ASC`, paramsProf);
 
-    const porProfessor = Object.values(faltas.reduce((acc, f) => {
-      acc[f.professor_id] = acc[f.professor_id] || { nome: f.professor, total: 0, justificadas: 0 };
-      acc[f.professor_id].total++;
-      if (f.justificada) acc[f.professor_id].justificadas++;
-      return acc;
-    }, {})).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
+    // professor_id -> Map(data ISO -> nº de faltas nesse dia)
+    const porProfessor = new Map();
+    faltas.forEach((f) => {
+      const dia = isoData(f.data_falta);
+      if (!porProfessor.has(f.professor_id)) porProfessor.set(f.professor_id, new Map());
+      const dias = porProfessor.get(f.professor_id);
+      dias.set(dia, (dias.get(dia) || 0) + 1);
+    });
+
+    // Datas em dd/mm, ou dd/mm/aa se as faltas atravessarem mais de um ano
+    const anos = new Set(faltas.map((f) => isoData(f.data_falta).slice(0, 4)));
+    const fmtDia = (iso) => {
+      const [a, m, d] = iso.split('-');
+      return anos.size > 1 ? `${d}/${m}/${a.slice(2)}` : `${d}/${m}`;
+    };
+
+    const linhas = professores
+      .filter((p) => p.ativo || porProfessor.has(p.id))
+      .map((p) => {
+        const dias = [...(porProfessor.get(p.id) || new Map()).entries()].sort(([a], [b]) => a.localeCompare(b));
+        const total = dias.reduce((s, [, n]) => s + n, 0);
+        return {
+          nome: p.nome,
+          datas: dias.map(([iso, n]) => (n > 1 ? `${fmtDia(iso)} (${n})` : fmtDia(iso))).join(', '),
+          total
+        };
+      });
+
+    const { data_inicio, data_fim } = req.query;
+    const periodo = data_inicio || data_fim
+      ? `${data_inicio ? dataPt(data_inicio) : 'Início'} a ${data_fim ? dataPt(data_fim) : 'hoje'}`
+      : 'Todas as datas';
 
     const NOME_ESCOLA = res.locals.escola.nome;
     const LOGO = ficheiroLogo(res.locals.escola.logo);
@@ -157,110 +178,74 @@ router.get('/exportar.pdf', async (req, res, next) => {
     res.setHeader('Content-Disposition', `attachment; filename="relatorio_faltas${sufixoFicheiro(req.query)}.pdf"`);
     doc.pipe(res);
 
-    const VERDE = temaDaCor(res.locals.escola.cor) ? res.locals.escola.cor : COR_PADRAO; // cor da escola
+    const COR = temaDaCor(res.locals.escola.cor) ? res.locals.escola.cor : COR_PADRAO; // cor da escola
+    const TEXTO = '#1f2937';
     const CINZA = '#6b7280';
-    const LINHA = '#e5e8ef';
+    const CLARO = '#9ca3af';
+    const LINHA = '#e5e7eb';
     const esq = doc.page.margins.left;
     const largura = doc.page.width - doc.page.margins.left - doc.page.margins.right;
     const limiteInferior = () => doc.page.height - doc.page.margins.bottom - 30;
 
-    // Cabeçalho
+    // Cabeçalho: logótipo, título e escola à esquerda; período das faltas à direita
+    let xTitulo = esq;
     if (LOGO) {
-      try { doc.image(LOGO, esq, 36, { width: 56 }); } catch (e) { /* logótipo ilegível: segue sem ele */ }
+      try { doc.image(LOGO, esq, 38, { fit: [44, 44] }); xTitulo = esq + 56; } catch (e) { /* logótipo ilegível: segue sem ele */ }
     }
-    doc.fillColor(VERDE).font('Helvetica-Bold').fontSize(16).text('Relatório de Faltas dos Professores', esq + 70, 42);
-    doc.fillColor(CINZA).font('Helvetica').fontSize(10).text(NOME_ESCOLA, esq + 70, 63);
-    doc.fontSize(9).text(`Gerado em ${new Date().toLocaleDateString('pt-PT')} às ${new Date().toTimeString().slice(0, 5)}`, esq + 70, 78);
-    doc.moveTo(esq, 104).lineTo(esq + largura, 104).strokeColor(VERDE).lineWidth(1.5).stroke();
+    doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(16).text('Relatório de Faltas', xTitulo, 42);
+    doc.fillColor(CINZA).font('Helvetica').fontSize(10).text(NOME_ESCOLA, xTitulo, 62, { width: largura - (xTitulo - esq) - 150 });
+    doc.fillColor(CLARO).font('Helvetica').fontSize(8.5).text('Período', esq, 46, { width: largura, align: 'right' });
+    doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(10).text(periodo, esq, 60, { width: largura, align: 'right' });
+    doc.moveTo(esq, 92).lineTo(esq + largura, 92).strokeColor(COR).lineWidth(1.2).stroke();
 
-    doc.y = 114;
-    doc.fillColor('#374151').fontSize(9.5).text(descricao.join('   ·   '), esq, doc.y, { width: largura });
+    doc.y = 108;
 
-    // Cartões de resumo
-    const cartoes = [
-      ['Total de faltas', String(total), '#111827'],
-      ['Justificadas', String(justificadas), '#15803d'],
-      ['Não justificadas', String(naoJustificadas), '#dc2626'],
-      ['Taxa de justificação', `${taxa}%`, VERDE]
+    // Tabela
+    const colunas = [
+      { titulo: 'Professor', largura: 150 },
+      { titulo: 'Datas das faltas', largura: largura - 150 - 48 - 92 },
+      { titulo: 'Faltas', largura: 48, align: 'right' },
+      { titulo: 'Equivale a', largura: 92, align: 'right' }
     ];
-    const yCartoes = doc.y + 12;
-    const gap = 10;
-    const larguraCartao = (largura - gap * 3) / 4;
-    cartoes.forEach(([label, valor, cor], i) => {
-      const x = esq + i * (larguraCartao + gap);
-      doc.roundedRect(x, yCartoes, larguraCartao, 52, 6).fillAndStroke('#f8fafc', LINHA);
-      doc.fillColor(CINZA).font('Helvetica').fontSize(8.5).text(label, x + 10, yCartoes + 9, { width: larguraCartao - 20 });
-      doc.fillColor(cor).font('Helvetica-Bold').fontSize(17).text(valor, x + 10, yCartoes + 24, { width: larguraCartao - 20 });
-    });
-    doc.y = yCartoes + 68;
-
-    // Tabela genérica com cabeçalho repetido em cada página
-    function tabela(titulo, colunas, linhas, { corLinha } = {}) {
-      if (doc.y > limiteInferior() - 60) doc.addPage();
-      doc.fillColor('#172033').font('Helvetica-Bold').fontSize(11.5).text(titulo, esq, doc.y);
-      doc.y += 6;
-
-      const cabecalho = () => {
-        const y = doc.y;
-        doc.rect(esq, y, largura, 20).fill('#f1f5f2');
-        let x = esq;
-        colunas.forEach((c) => {
-          doc.fillColor('#4b5563').font('Helvetica-Bold').fontSize(8.5)
-            .text(c.titulo, x + 6, y + 6, { width: c.largura - 12, align: c.align || 'left' });
-          x += c.largura;
-        });
-        doc.y = y + 20;
-      };
-
-      cabecalho();
-      if (linhas.length === 0) {
-        doc.fillColor(CINZA).font('Helvetica-Oblique').fontSize(9).text('Sem registos para os filtros escolhidos.', esq + 6, doc.y + 8);
-        doc.y += 26;
-        return;
-      }
-
-      linhas.forEach((linha) => {
-        doc.font('Helvetica').fontSize(9);
-        const altura = Math.max(18, ...colunas.map((c, i) => doc.heightOfString(String(linha[i] ?? ''), { width: c.largura - 12 }) + 8));
-        if (doc.y + altura > limiteInferior()) { doc.addPage(); cabecalho(); }
-        const y = doc.y;
-        let x = esq;
-        colunas.forEach((c, i) => {
-          const cor = (corLinha && corLinha(linha, i)) || '#1f2937';
-          doc.fillColor(cor).font('Helvetica').fontSize(9)
-            .text(String(linha[i] ?? ''), x + 6, y + 5, { width: c.largura - 12, align: c.align || 'left' });
-          x += c.largura;
-        });
-        doc.moveTo(esq, y + altura).lineTo(esq + largura, y + altura).strokeColor(LINHA).lineWidth(0.5).stroke();
-        doc.y = y + altura;
+    const cabecalho = () => {
+      const y = doc.y;
+      let x = esq;
+      colunas.forEach((c) => {
+        doc.fillColor(CINZA).font('Helvetica-Bold').fontSize(8)
+          .text(c.titulo.toUpperCase(), x + 4, y, { width: c.largura - 8, align: c.align || 'left', characterSpacing: 0.4 });
+        x += c.largura;
       });
-      doc.y += 18;
+      doc.moveTo(esq, y + 14).lineTo(esq + largura, y + 14).strokeColor(TEXTO).lineWidth(0.8).stroke();
+      doc.y = y + 20;
+    };
+    cabecalho();
+
+    if (!linhas.length) {
+      doc.fillColor(CINZA).font('Helvetica-Oblique').fontSize(9).text('Sem professores para os filtros escolhidos.', esq + 4, doc.y + 4);
     }
 
-    tabela('Faltas por professor', [
-      { titulo: 'Professor', largura: largura - 3 * 95 },
-      { titulo: 'Total', largura: 95, align: 'center' },
-      { titulo: 'Justificadas', largura: 95, align: 'center' },
-      { titulo: 'Não justificadas', largura: 95, align: 'center' }
-    ], porProfessor.map((p) => [p.nome, p.total, p.justificadas, p.total - p.justificadas]), {
-      corLinha: (linha, i) => (i === 3 && linha[3] > 0 ? '#dc2626' : null)
-    });
-
-    // Sem a coluna do motivo: o relatório não expõe a razão da falta
-    tabela('Lista de faltas', [
-      { titulo: 'Data', largura: 72 },
-      { titulo: 'Professor', largura: largura - 72 - 64 - 100 - 100 },
-      { titulo: 'Tipo', largura: 64 },
-      { titulo: 'Horário', largura: 100 },
-      { titulo: 'Estado', largura: 100 }
-    ], faltas.map((f) => [
-      dataPt(f.data_falta),
-      f.professor,
-      f.tipo === 'atraso' ? 'Atraso' : 'Falta',
-      f.hora_inicio ? `${f.hora_inicio.slice(0, 5)}–${f.hora_fim ? f.hora_fim.slice(0, 5) : ''}` : '—',
-      f.justificada ? 'Justificada' : 'Não justificada'
-    ]), {
-      corLinha: (linha, i) => (i === 4 ? (linha[4] === 'Justificada' ? '#15803d' : '#dc2626') : null)
+    linhas.forEach((l) => {
+      const celulas = [
+        { texto: l.nome, cor: TEXTO, fonte: 'Helvetica' },
+        { texto: l.total ? l.datas : '—', cor: l.total ? TEXTO : CLARO, fonte: 'Helvetica' },
+        { texto: String(l.total), cor: l.total ? TEXTO : CLARO, fonte: l.total ? 'Helvetica-Bold' : 'Helvetica' },
+        { texto: diasDeFalta(l.total) ? equivalenciaDias(l.total) : '—', cor: diasDeFalta(l.total) ? '#b91c1c' : CLARO, fonte: 'Helvetica' }
+      ];
+      doc.fontSize(9);
+      const altura = Math.max(...colunas.map((c, i) => {
+        doc.font(celulas[i].fonte);
+        return doc.heightOfString(celulas[i].texto, { width: c.largura - 8 });
+      })) + 10;
+      if (doc.y + altura > limiteInferior()) { doc.addPage(); doc.y = doc.page.margins.top; cabecalho(); }
+      const y = doc.y;
+      let x = esq;
+      colunas.forEach((c, i) => {
+        doc.fillColor(celulas[i].cor).font(celulas[i].fonte).fontSize(9)
+          .text(celulas[i].texto, x + 4, y + 5, { width: c.largura - 8, align: c.align || 'left' });
+        x += c.largura;
+      });
+      doc.moveTo(esq, y + altura).lineTo(esq + largura, y + altura).strokeColor(LINHA).lineWidth(0.5).stroke();
+      doc.y = y + altura;
     });
 
     // Rodapé com numeração de páginas
@@ -268,7 +253,7 @@ router.get('/exportar.pdf', async (req, res, next) => {
     for (let i = 0; i < paginas.count; i++) {
       doc.switchToPage(i);
       const yRodape = doc.page.height - doc.page.margins.bottom - 12;
-      doc.fillColor(CINZA).font('Helvetica').fontSize(8)
+      doc.fillColor(CLARO).font('Helvetica').fontSize(7.5)
         .text(`${NOME_ESCOLA} · Gerado com ${MARCA.nome}`, esq, yRodape, { width: largura / 2, lineBreak: false })
         .text(`Página ${i + 1} de ${paginas.count}`, esq + largura / 2, yRodape, { width: largura / 2, align: 'right', lineBreak: false });
     }

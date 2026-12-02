@@ -66,6 +66,11 @@
                 <span class="mini-stat-value"><%= totalFaltas %></span>
               </div>
               <div class="mini-stat">
+                <span class="mini-stat-label">Dias de falta</span>
+                <span class="mini-stat-value"><%= diasDeFalta(totalFaltas) %></span>
+                <span class="mini-stat-pct" title="<%= faltasPorDia %> faltas = 1 dia"><%= equivalenciaDias(totalFaltas) %></span>
+              </div>
+              <div class="mini-stat">
                 <span class="mini-stat-label">Justificadas</span>
                 <span class="mini-stat-value text-success"><%= totalJustificadas %></span>
                 <span class="mini-stat-pct text-success"><%= pct(totalJustificadas) %>%</span>

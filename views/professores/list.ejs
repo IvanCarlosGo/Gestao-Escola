@@ -61,7 +61,7 @@
                       </a>
                     </td>
                     <td class="cell-muted"><%= p.disciplinas || '—' %></td>
-                    <td class="<%= p.faltas_mes >= 2 ? 'text-danger' : p.faltas_mes === 1 ? 'text-danger-soft' : '' %>"><%= p.faltas_mes %></td>
+                    <td class="<%= p.faltas_mes >= 2 ? 'text-danger' : p.faltas_mes === 1 ? 'text-danger-soft' : '' %>"><%= p.faltas_mes %><% if (diasDeFalta(p.faltas_mes)) { %> <span class="cell-muted">· <%= equivalenciaDias(p.faltas_mes) %></span><% } %></td>
                     <td><%= p.assiduidade %>%</td>
                     <td class="th-actions">
                       <details class="row-menu">

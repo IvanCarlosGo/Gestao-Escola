@@ -30,6 +30,7 @@
             <div>
               <div class="kpi-label">Faltas no Mês Atual</div>
               <div class="kpi-value"><%= stats.totalFaltasMes %></div>
+              <div class="kpi-sub"><%= diasDeFalta(stats.totalFaltasMes) ? '= ' + equivalenciaDias(stats.totalFaltasMes) : faltasPorDia + ' faltas = 1 dia' %></div>
               <a href="/faltas" class="kpi-link">Ver registos <i class="fa-solid fa-arrow-right"></i></a>
             </div>
           </div>

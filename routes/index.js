@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { diasUteisMes } = require('../config/ui');
+const { percentagemAssiduidade } = require('../config/faltas');
 const { labelDia } = require('../config/horarioSlots');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
 
@@ -48,7 +49,7 @@ router.get('/', async (req, res, next) => {
 
     const [[{ totalFaltasMes }]] = await pool.query(
       `SELECT COUNT(*) AS totalFaltasMes FROM faltas
-       WHERE escola_id = ? AND MONTH(data_falta) = MONTH(CURDATE()) AND YEAR(data_falta) = YEAR(CURDATE())`,
+       WHERE escola_id = ? AND tipo = 'falta' AND MONTH(data_falta) = MONTH(CURDATE()) AND YEAR(data_falta) = YEAR(CURDATE())`,
       [escolaId]
     );
 
@@ -77,11 +78,9 @@ router.get('/', async (req, res, next) => {
       return { mes: label, total: linha ? Number(linha.total) : 0 };
     });
 
-    // Assiduidade do mês: 1 - faltas / (professores ativos × dias úteis do mês)
+    // Assiduidade do mês: 1 - dias de falta (5 faltas = 1 dia) / (professores ativos × dias úteis do mês)
     const diasPossiveis = totalProfessores * diasUteisMes();
-    const taxaAssiduidade = diasPossiveis
-      ? Math.max(0, (1 - totalFaltasMes / diasPossiveis) * 100).toFixed(1)
-      : '100.0';
+    const taxaAssiduidade = percentagemAssiduidade(totalFaltasMes, diasPossiveis).toFixed(1);
 
     // Professores com aula a decorrer neste momento, segundo o horário
     const agora = new Date();

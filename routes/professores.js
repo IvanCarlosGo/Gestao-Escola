@@ -3,6 +3,7 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { DIAS_SEMANA, montarGrelha, temposDaEscola } = require('../config/horarioSlots');
 const { diasUteisMes } = require('../config/ui');
+const { percentagemAssiduidade } = require('../config/faltas');
 
 // Todas as consultas são da escola de quem tem sessão iniciada (req.escolaId)
 
@@ -65,8 +66,8 @@ router.get('/', async (req, res, next) => {
 
     let sql = `
       SELECT p.*,
-        (SELECT COUNT(*) FROM faltas f WHERE f.professor_id = p.id) AS total_faltas,
-        (SELECT COUNT(*) FROM faltas f WHERE f.professor_id = p.id
+        (SELECT COUNT(*) FROM faltas f WHERE f.professor_id = p.id AND f.tipo = 'falta') AS total_faltas,
+        (SELECT COUNT(*) FROM faltas f WHERE f.professor_id = p.id AND f.tipo = 'falta'
            AND MONTH(f.data_falta) = MONTH(CURDATE()) AND YEAR(f.data_falta) = YEAR(CURDATE())) AS faltas_mes,
         (SELECT GROUP_CONCAT(d.nome ORDER BY d.nome SEPARATOR ', ')
            FROM professor_disciplinas pd JOIN disciplinas d ON d.id = pd.disciplina_id
@@ -90,10 +91,10 @@ router.get('/', async (req, res, next) => {
 
     const [todos] = await pool.query(sql, params);
 
-    // Assiduidade do mês: 1 - faltas / dias úteis do mês
+    // Assiduidade do mês: 1 - dias de falta (5 faltas = 1 dia) / dias úteis do mês
     const diasUteis = diasUteisMes();
     todos.forEach((p) => {
-      p.assiduidade = Math.max(0, Math.round((1 - p.faltas_mes / diasUteis) * 100));
+      p.assiduidade = Math.round(percentagemAssiduidade(p.faltas_mes, diasUteis));
     });
 
     const POR_PAGINA = 8;
@@ -189,8 +190,10 @@ router.get('/:id', async (req, res, next) => {
       [professor.id]
     );
 
-    const totalFaltas = faltas.length;
-    const totalJustificadas = faltas.filter((f) => f.justificada).length;
+    // Os totais contam só faltas (os atrasos aparecem no histórico, mas não entram na regra dos 5 tempos)
+    const soFaltas = faltas.filter((f) => f.tipo !== 'atraso');
+    const totalFaltas = soFaltas.length;
+    const totalJustificadas = soFaltas.filter((f) => f.justificada).length;
 
     const tempos = await temposDaEscola(req.escolaId);
     const { grelha, blocosOcupados, totalBlocos } = montarGrelha(horarios, tempos);

@@ -9,6 +9,7 @@ const { iniciais, avatarCor, MOTIVOS_FALTA, dataCurta, dataNumerica } = require(
 const { carregarUtilizador, exigirLogin, verificarPermissao, prepararUtilizadores } = require('./config/auth');
 const { migrar } = require('./config/migracoes');
 const { MARCA } = require('./config/marca');
+const { FALTAS_POR_DIA, diasDeFalta, equivalenciaDias } = require('./config/faltas');
 const { INICIO_TARDE } = require('./config/horarioSlots');
 
 const indexRoutes = require('./routes/index');
@@ -64,6 +65,10 @@ app.use((req, res, next) => {
   res.locals.dataCurta = dataCurta;
   res.locals.dataNumerica = dataNumerica;
   res.locals.marca = MARCA;
+  // Regra: 5 faltas (tempos) = 1 dia de falta
+  res.locals.faltasPorDia = FALTAS_POR_DIA;
+  res.locals.diasDeFalta = diasDeFalta;
+  res.locals.equivalenciaDias = equivalenciaDias;
   res.locals.inicioTarde = INICIO_TARDE;
   next();
 });

@@ -36,7 +36,8 @@ Plataforma para gerir professores, turmas, disciplinas, horários e faltas de v�
   - *Horário da Cidade da Praia* — 07:30–12:20 (intervalo 10:20–10:40) e 13:00–17:50 (intervalo 15:50–16:10)
   - *Horário geral* (padrão) — 08:00–12:50 e 13:00–17:50
 - **Histórico de Faltas** — lista individual de faltas/atrasos com filtros, justificação com um clique
-- **Relatórios** — estatísticas agregadas e exportação em PDF ou CSV, com filtros
+- **Relatórios** — estatísticas agregadas e exportação em PDF ou CSV, com filtros; o PDF lista todos os professores, as datas em que faltaram e o total de faltas, com a equivalência em dias
+- **Regra dos dias de falta** — cada falta é um tempo letivo e **5 faltas = 1 dia de falta** (os atrasos não contam); usada no relatório, no início, na lista e na ficha do professor e no cálculo da assiduidade — definida em [`config/faltas.js`](config/faltas.js)
 - **Importar de Excel/CSV** — professores e horários de uma só vez, a partir de modelos já com as listas da escola, com pré-visualização e verificação de erros e conflitos antes de gravar; também é possível colar uma lista de professores
 - **Várias escolas** — cada escola só vê os seus professores, turmas, horários, faltas e contas
 - **Login e perfis** — Administrador da escola, Secretaria (consulta, edita e justifica faltas) e Contínuo (só a aplicação móvel)
