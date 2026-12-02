@@ -6,6 +6,7 @@ const { pool } = require('../config/db');
 const { temaDaCor, COR_PADRAO } = require('../config/cores');
 const { MARCA } = require('../config/marca');
 const { diasDeFalta, equivalenciaDias } = require('../config/faltas');
+const { ordenarPorNome } = require('../config/ui');
 
 const PASTA_PUBLICA = path.join(__dirname, '..', 'public');
 
@@ -154,6 +155,7 @@ router.get('/exportar.pdf', async (req, res, next) => {
       return anos.size > 1 ? `${d}/${m}/${a.slice(2)}` : `${d}/${m}`;
     };
 
+    ordenarPorNome(professores); // ordem alfabética
     const linhas = professores
       .filter((p) => p.ativo || porProfessor.has(p.id))
       .map((p) => {

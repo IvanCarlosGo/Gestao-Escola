@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { diasUteisMes } = require('../config/ui');
+const { diasUteisMes, ordenarPorNome } = require('../config/ui');
 const { percentagemAssiduidade } = require('../config/faltas');
 const { labelDia } = require('../config/horarioSlots');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
@@ -97,6 +97,10 @@ router.get('/', async (req, res, next) => {
     }
 
     calcularProgresso(aulas, agora);
+
+    // Nomes dos professores sempre por ordem alfabética
+    ordenarPorNome(aulas, 'professor_nome');
+    ordenarPorNome(faltasRecentes, 'professor_nome');
 
     res.render('dashboard', {
       pageTitle: 'Dashboard',

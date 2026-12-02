@@ -67,7 +67,16 @@ function dataNumerica(valor) {
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : '—';
 }
 
+// Ordem alfabética em português (acentos e maiúsculas não contam: "Ângela" vem antes de "Bruno")
+const COLLATOR_PT = new Intl.Collator('pt', { sensitivity: 'base', numeric: true });
+
+// Ordena (no próprio array) pelo nome; campo: a propriedade com o nome (por omissão 'nome')
+function ordenarPorNome(lista, campo = 'nome') {
+  return lista.sort((a, b) => COLLATOR_PT.compare(String(a[campo] || '').trim(), String(b[campo] || '').trim()));
+}
+
 module.exports = {
+  ordenarPorNome,
   iniciais, avatarCor, MOTIVOS_FALTA, diasUteisMes, dataCurta, dataNumerica,
   ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma
 };
