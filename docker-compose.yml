@@ -1,12 +1,14 @@
+name: assiduo
+
 services:
   db:
     image: mysql:8.0
-    container_name: escola_mysql
+    container_name: assiduo_mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DB_NAME:-gestao_escolar}
-      MYSQL_USER: ${DB_USER:-escola_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-escola_pass}
+      MYSQL_DATABASE: ${DB_NAME:-assiduo}
+      MYSQL_USER: ${DB_USER:-assiduo_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-assiduo_pass}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
     ports:
       - "3307:3306"
@@ -21,7 +23,7 @@ services:
 
   app:
     build: .
-    container_name: escola_app
+    container_name: assiduo_app
     restart: unless-stopped
     depends_on:
       db:
@@ -35,9 +37,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
       DB_HOST: db
       DB_PORT: 3306
-      DB_USER: ${DB_USER:-escola_user}
-      DB_PASSWORD: ${DB_PASSWORD:-escola_pass}
-      DB_NAME: ${DB_NAME:-gestao_escolar}
+      DB_USER: ${DB_USER:-assiduo_user}
+      DB_PASSWORD: ${DB_PASSWORD:-assiduo_pass}
+      DB_NAME: ${DB_NAME:-assiduo}
     ports:
       - "3000:3000"
     volumes:
@@ -47,7 +49,7 @@ services:
   # Painel da plataforma (dono do projeto): escolas, administradores, secretarias e contínuos
   painel:
     build: .
-    container_name: escola_painel
+    container_name: assiduo_painel
     restart: unless-stopped
     command: ["node", "painel/server.js"]
     depends_on:
@@ -62,9 +64,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
       DB_HOST: db
       DB_PORT: 3306
-      DB_USER: ${DB_USER:-escola_user}
-      DB_PASSWORD: ${DB_PASSWORD:-escola_pass}
-      DB_NAME: ${DB_NAME:-gestao_escolar}
+      DB_USER: ${DB_USER:-assiduo_user}
+      DB_PASSWORD: ${DB_PASSWORD:-assiduo_pass}
+      DB_NAME: ${DB_NAME:-assiduo}
     ports:
       - "8080:8080"
     volumes:
@@ -74,7 +76,7 @@ services:
   # Gestor genérico da base de dados (só para emergências)
   adminer:
     image: adminer
-    container_name: escola_adminer
+    container_name: assiduo_adminer
     restart: unless-stopped
     depends_on:
       - db

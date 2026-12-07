@@ -1,4 +1,4 @@
-# API Assídua — Aplicação móvel de registo de faltas
+# API Assíduo — Aplicação móvel de registo de faltas
 
 API JSON usada pela aplicação móvel para registar as faltas dos professores.
 A aplicação web consulta, gere e exporta estes registos.
@@ -7,7 +7,7 @@ A aplicação web consulta, gere e exporta estes registos.
 - **Formato:** JSON em UTF-8 (`Content-Type: application/json`)
 - **CORS:** aberto (`Access-Control-Allow-Origin: *`), para a versão web da aplicação; a API não usa cookies, só o token
 - **Datas:** `AAAA-MM-DD` · **Horas:** `HH:MM` · **Fuso horário:** o da escola (`TZ`, por omissão `Atlantic/Cape_Verde`)
-- **Coleção Insomnia:** [`docs/insomnia/gestao-escolar-api.insomnia.json`](insomnia/gestao-escolar-api.insomnia.json) — importe-a (*Import › From File*), escolha o ambiente **Local**, preencha `email`/`palavra_passe` e execute **Login** (o token é lido automaticamente da resposta).
+- **Coleção Insomnia:** [`docs/insomnia/assiduo-api.insomnia.json`](insomnia/assiduo-api.insomnia.json) — importe-a (*Import › From File*), escolha o ambiente **Local**, preencha `email`/`palavra_passe` e execute **Login** (o token é lido automaticamente da resposta).
 
 ## Autenticação
 

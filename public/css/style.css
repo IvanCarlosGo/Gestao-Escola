@@ -1,5 +1,5 @@
 /* =========================================================
-   Assídua — folha de estilos
+   Assíduo — folha de estilos
    As variáveis --color-primary/--sidebar-* são a identidade da escola (cor escolhida no painel);
    as --marca-* são a identidade da plataforma (config/marca.js).
    ========================================================= */
@@ -1803,7 +1803,7 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 }
 
 /* =========================================================
-   Marca da plataforma (Assídua)
+   Marca da plataforma (Assíduo)
    ========================================================= */
 
 .marca-nome { font-family: var(--font-marca); font-weight: 800; letter-spacing: -0.02em; }

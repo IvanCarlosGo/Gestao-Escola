@@ -1,6 +1,6 @@
 <p align="center"><img src="public/img/marca/simbolo.svg" width="72" alt=""></p>
 
-# Assídua — Gestão da assiduidade dos professores
+# Assíduo — Gestão da assiduidade dos professores
 
 > *Cada aula conta.*
 
@@ -8,13 +8,13 @@ Plataforma para gerir professores, turmas, disciplinas, horários e faltas de v�
 
 ## Identidade
 
-**Assídua** é a marca da plataforma; **cada escola tem a sua própria identidade** (nome, sigla, logótipo e cor), definida no painel da plataforma.
+**Assíduo** é a marca da plataforma; **cada escola tem a sua própria identidade** (nome, sigla, logótipo e cor), definida no painel da plataforma.
 
 | Onde | Identidade |
 |---|---|
-| Login do site e da app, painel da plataforma, ícone da app | Assídua |
+| Login do site e da app, painel da plataforma, ícone da app | Assíduo |
 | Site da escola depois do login (barra lateral, cor, ícone do separador) e app móvel depois do login | A escola |
-| Rodapé da barra lateral | Assinatura discreta "com Assídua" |
+| Rodapé da barra lateral | Assinatura discreta "com Assíduo" |
 
 - **Símbolo:** uma pessoa de braços no ar a dizer *"presente!"*, desenhada com um visto — [`public/img/marca/simbolo.svg`](public/img/marca/simbolo.svg) (versão de uma cor: `simbolo-mono.svg`)
 - **Cores:** Azul Atlântico `#1B4BC2` (principal) · Azul-tinta `#0E1F4D` (fundos escuros) · Amarelo Sol `#F6B900` (acento, das estrelas da bandeira de Cabo Verde) · Névoa `#E8EEFB`
@@ -47,7 +47,7 @@ Plataforma para gerir professores, turmas, disciplinas, horários e faltas de v�
 ## Estrutura
 
 ```
-gestao-escolar/
+assiduo/
 ├── server.js                  # Ponto de entrada da aplicação
 ├── config/db.js               # Ligação ao MySQL (pool + retry)
 ├── config/horarioSlots.js     # Dias da semana e blocos horários fixos
@@ -71,7 +71,7 @@ docker compose up --build
 - Aplicação das escolas: http://localhost:3000
 - Painel da plataforma: http://localhost:8080
 - Adminer (gestor visual da BD, só para emergências): http://localhost:8081
-  - Sistema: MySQL, Servidor: `db`, Utilizador: `escola_user`, Password: `escola_pass`, Base de dados: `gestao_escolar`
+  - Sistema: MySQL, Servidor: `db`, Utilizador: `assiduo_user`, Password: `assiduo_pass`, Base de dados: `assiduo`
 
 ### Primeiro acesso
 
@@ -82,7 +82,7 @@ Uma instalação nova começa **sem dados**: sem escolas, utilizadores, turmas, 
 3. Em **Utilizadores**, crie o administrador da escola (e, se quiser, a secretaria e os contínuos).
 4. O administrador entra no site da escola (porta 3000) e cria ou importa (**Importar**) as turmas, disciplinas, professores e horários.
 
-Se já existir pelo menos uma escola e nenhum utilizador, o arranque cria um administrador nessa escola (`ADMIN_EMAIL`, por omissão `admin@escola.cv`); sem `ADMIN_PASSWORD`, a palavra-passe é gerada e mostrada nos logs (`docker logs escola_app | grep -A3 "Administrador criado"`).
+Se já existir pelo menos uma escola e nenhum utilizador, o arranque cria um administrador nessa escola (`ADMIN_EMAIL`, por omissão `admin@escola.cv`); sem `ADMIN_PASSWORD`, a palavra-passe é gerada e mostrada nos logs (`docker logs assiduo_app | grep -A3 "Administrador criado"`).
 
 ```bash
 npm run seed:admin              # cria a conta se não existir
@@ -113,9 +113,9 @@ Ajusta o `.env` se necessário (por defeito `DB_HOST=db`, muda para `localhost` 
 | PORT | Porta da aplicação | 3000 |
 | DB_HOST | Host do MySQL | db |
 | DB_PORT | Porta do MySQL (dentro do Docker) | 3306 |
-| DB_USER | Utilizador da BD | escola_user |
-| DB_PASSWORD | Password da BD | escola_pass |
-| DB_NAME | Nome da BD | gestao_escolar |
+| DB_USER | Utilizador da BD | assiduo_user |
+| DB_PASSWORD | Password da BD | assiduo_pass |
+| DB_NAME | Nome da BD | assiduo |
 | DB_ROOT_PASSWORD | Password root do MySQL | root_pass |
 | TZ | Fuso horário da escola (app e MySQL) | Atlantic/Cape_Verde |
 | SESSION_SECRET | Chave secreta das sessões (longa e aleatória) | — (gerada a cada arranque) |

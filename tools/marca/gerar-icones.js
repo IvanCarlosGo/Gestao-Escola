@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Gera todos os ícones e imagens de abertura da marca Assídua (site, painel e app móvel)
+// Gera todos os ícones e imagens de abertura da marca Assíduo (site, painel e app móvel)
 // a partir da geometria de public/img/marca/simbolo.svg — sem dependências externas.
 //
 //   node tools/marca/gerar-icones.js [pasta-da-app]
 //
-// A pasta da app móvel é, por omissão, ../gestao_escolar_app (ao lado deste repositório).
+// A pasta da app móvel é, por omissão, ../assiduo_app (ao lado deste repositório).
 // Se mudar o símbolo ou as cores, altere-os aqui, em simbolo.svg, em config/marca.js e em
 // lib/config/marca.dart / lib/shared/widgets/marca.dart (app) e volte a correr o script.
 const fs = require('fs');
@@ -13,7 +13,7 @@ const zlib = require('zlib');
 const { MARCA } = require('../../config/marca');
 
 const RAIZ = path.join(__dirname, '..', '..');
-const APP = path.resolve(process.argv[2] || path.join(RAIZ, '..', 'gestao_escolar_app'));
+const APP = path.resolve(process.argv[2] || path.join(RAIZ, '..', 'assiduo_app'));
 
 // ---------------------------------------------------------------- geometria (grelha 100×100)
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

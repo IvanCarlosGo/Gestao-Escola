@@ -1,7 +1,7 @@
 {
-  "name": "assidua",
+  "name": "assiduo",
   "version": "1.0.0",
-  "description": "Assídua — gestão da assiduidade dos professores (Node.js + EJS + MySQL)",
+  "description": "Assíduo — gestão da assiduidade dos professores (Node.js + EJS + MySQL)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

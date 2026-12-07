@@ -3,7 +3,7 @@
 // (login, painel da plataforma) e como assinatura discreta dentro do site de cada escola.
 // Para mudar o nome do produto basta alterar aqui (e em lib/config/marca.dart na app móvel).
 const MARCA = {
-  nome: 'Assídua',
+  nome: 'Assíduo',
   slogan: 'Cada aula conta.',
   descricao: 'Gestão da assiduidade dos professores',
 

@@ -33,11 +33,11 @@ async function unicoPorEscola(tabela, indiceAntigo, coluna) {
 async function migrar() {
   const ligacao = await pool.getConnection();
   try {
-    const [[{ ok }]] = await ligacao.query("SELECT GET_LOCK('gestao_escolar_migracoes', 60) AS ok");
+    const [[{ ok }]] = await ligacao.query("SELECT GET_LOCK('assiduo_migracoes', 60) AS ok");
     if (!ok) throw new Error('Não foi possível obter o bloqueio das migrações.');
     await aplicarMigracoes();
   } finally {
-    await ligacao.query("SELECT RELEASE_LOCK('gestao_escolar_migracoes')").catch(() => {});
+    await ligacao.query("SELECT RELEASE_LOCK('assiduo_migracoes')").catch(() => {});
     ligacao.release();
   }
 }
