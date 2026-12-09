@@ -2205,3 +2205,13 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .foto-estado { font-size: 12px; color: var(--color-text-muted); }
 .foto-estado.erro { color: var(--color-danger); }
 .foto-campo-opcoes .btn { align-self: flex-start; }
+
+/* Formatar dados (Definições) */
+.card-perigo { border-color: #f5c2c2; }
+.card-perigo .card-header h3 { color: var(--color-danger); display: flex; align-items: center; gap: 8px; }
+.formatar-opcoes { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
+.formatar-opcao { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+.formatar-opcao .cell-muted { margin-left: auto; font-size: 12px; }
+.btn-perigo { background: var(--color-danger); color: #fff; }
+.btn-perigo:hover:not(:disabled) { filter: brightness(0.93); }
+.btn-perigo:disabled { opacity: 0.45; cursor: not-allowed; }

@@ -142,10 +142,66 @@
           </form>
         </div>
 
+        <% if (ehAdmin && contagem) { %>
+        <%# Formatar dados: para testes e validação. Utilizadores, escola e tempos nunca são apagados. %>
+        <div class="card settings-width settings-card card-perigo" id="formatar">
+          <div class="card-header">
+            <h3><i class="fa-solid fa-triangle-exclamation"></i> Formatar dados</h3>
+            <span class="badge badge-muted">Testes e validação</span>
+          </div>
+          <p class="tempos-intro">
+            Apaga os dados escolhidos desta escola para recomeçar os testes. <strong>Não pode ser desfeito.</strong>
+            As contas de utilizador, os dados da escola e os tempos do horário não são apagados.
+          </p>
+          <form method="POST" action="/configuracoes/formatar" id="formFormatar">
+            <div class="formatar-opcoes">
+              <% const contagens = {
+                   faltas: contagem.faltas + ' faltas',
+                   horarios: contagem.horarios + ' aulas',
+                   professores: contagem.professores + ' professores',
+                   turmas: contagem.turmas + ' turmas, ' + contagem.disciplinas + ' disciplinas'
+                 }; %>
+              <% Object.entries(partesFormatar).forEach(([chave, nome]) => { %>
+                <label class="formatar-opcao">
+                  <input type="checkbox" name="partes" value="<%= chave %>" checked>
+                  <span><%= nome %></span>
+                  <span class="cell-muted"><%= contagens[chave] %></span>
+                </label>
+              <% }) %>
+            </div>
+            <div class="form-group">
+              <label for="confirmacaoFormatar">Para confirmar, escreva <strong>FORMATAR</strong></label>
+              <input type="text" id="confirmacaoFormatar" name="confirmacao" autocomplete="off" required pattern="[Ff][Oo][Rr][Mm][Aa][Tt][Aa][Rr]">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-perigo" id="botaoFormatar" disabled><i class="fa-solid fa-eraser"></i> Formatar dados</button>
+            </div>
+          </form>
+        </div>
+        <% } %>
+
       </main>
     </div>
   </div>
   <%- include('partials/scripts') %>
+  <% if (ehAdmin && contagem) { %>
+  <script>
+    (function () {
+      const form = document.getElementById('formFormatar');
+      const caixa = document.getElementById('confirmacaoFormatar');
+      const botao = document.getElementById('botaoFormatar');
+      const marcadas = () => form.querySelectorAll('input[name="partes"]:checked').length;
+      const atualizar = () => {
+        botao.disabled = caixa.value.trim().toUpperCase() !== 'FORMATAR' || !marcadas();
+      };
+      form.addEventListener('input', atualizar);
+      form.addEventListener('change', atualizar);
+      form.addEventListener('submit', (e) => {
+        if (!confirm('Apagar definitivamente os dados escolhidos? Esta ação não pode ser desfeita.')) e.preventDefault();
+      });
+    })();
+  </script>
+  <% } %>
   <% if (ehAdmin) { %>
   <script>
     (function () {
