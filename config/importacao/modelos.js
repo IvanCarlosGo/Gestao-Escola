@@ -4,6 +4,7 @@ const { DIAS_SEMANA, letivos, temposDaEscola } = require('../horarioSlots');
 const { catalogoEscola } = require('./comum');
 const { COR_PADRAO } = require('../cores');
 const { MARCA } = require('../marca');
+const { pool } = require('../db');
 
 const LINHAS_COM_LISTAS = 1000;
 
@@ -58,7 +59,126 @@ function listaPendente(folha, coluna, formula, { livre = false, titulo = '', err
   });
 }
 
+// ---------- Modelo de horários em grelha (um bloco por professor, como o horário impresso da escola) ----------
+
+const COLUNAS_GRELHA = ['Horas', '2ª Feira', '3ª Feira', '4ª Feira', '5ª Feira', '6ª Feira'];
+const LINHAS_DISCIPLINAS = 3;
+const MAX_BLOCOS = 300;
+const semZero = (h) => h.replace(/^0/, ''); // "07:30" -> "7:30", como no horário impresso
+const borda = { style: 'thin', color: { argb: 'FF1D4ED8' } };
+const bordas = { top: borda, left: borda, bottom: borda, right: borda };
+const preencher = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+
+// Escreve um bloco a partir da linha `r` e devolve a linha seguinte livre
+function blocoHorario(f, r, { escola, professor, anoLetivo, tempos }) {
+  const unir = (linha, de, ate) => f.mergeCells(linha, de, linha, ate);
+  const celula = (linha, col, valor, estilo = {}) => {
+    const c = f.getCell(linha, col);
+    c.value = valor;
+    Object.assign(c, estilo);
+    return c;
+  };
+  const negrito = { font: { bold: true } };
+
+  unir(r, 1, 6); celula(r, 1, escola, { font: { bold: true, size: 13 }, alignment: { horizontal: 'center' } });
+  unir(r + 1, 1, 6); celula(r + 1, 1, 'Horário do(a) Professor(a)', { font: { bold: true, size: 10 }, alignment: { horizontal: 'center' } });
+
+  // Cabeçalho do professor (o nome é o único campo obrigatório: é por ele que o horário é atribuído)
+  let l = r + 2;
+  celula(l, 1, 'Professor', negrito);
+  unir(l, 2, 4); celula(l, 2, professor || '', { font: { bold: true }, alignment: { horizontal: 'center' }, fill: preencher('FFFEF9C3') });
+  celula(l, 5, 'Ano letivo', negrito); celula(l, 6, anoLetivo, negrito);
+  l++;
+  celula(l, 1, 'Carga letiva', negrito); celula(l, 4, 'Período:', negrito); celula(l, 5, 'Carga não letiva', negrito);
+  l++;
+  unir(l, 1, 2); celula(l, 1, 'Redução da Carga Horária', negrito); celula(l, 5, 'Coordenação', negrito);
+  l++;
+  unir(l, 1, 6); celula(l, 1, 'Outras atribuições', { font: { bold: true }, alignment: { horizontal: 'center' } });
+  l++;
+  unir(l, 1, 2); celula(l, 1, 'Coordenador(a)', negrito); unir(l, 3, 6);
+  l++;
+  unir(l, 1, 2); celula(l, 1, 'Diretor(a) de turma:', negrito);
+  l++;
+  unir(l, 1, 3); celula(l, 1, 'Disciplinas', { font: { bold: true }, alignment: { horizontal: 'center' } });
+  celula(l, 4, 'Nível', negrito); celula(l, 5, 'Turmas', negrito);
+  l++;
+  for (let i = 0; i < LINHAS_DISCIPLINAS; i++, l++) unir(l, 1, 3);
+  for (let linha = r + 2; linha < l; linha++) for (let c = 1; c <= 6; c++) f.getCell(linha, c).border = bordas;
+
+  // Grelha: horas nas linhas, dias nas colunas
+  COLUNAS_GRELHA.forEach((t, i) => celula(l, i + 1, t, {
+    font: { bold: true, color: { argb: 'FF1E3A8A' } }, alignment: { horizontal: 'center' }, fill: preencher('FFFFCC99'), border: bordas
+  }));
+  l++;
+  tempos.forEach((t) => {
+    if (t.intervalo) {
+      unir(l, 1, 6);
+      celula(l, 1, '', { fill: preencher('FF86D67A'), border: bordas });
+      f.getRow(l).height = 8;
+    } else {
+      celula(l, 1, `${semZero(t.inicio)}-${semZero(t.fim)}`, { font: { bold: true, size: 9 }, alignment: { horizontal: 'center' }, fill: preencher('FFCCFFFF'), border: bordas });
+      for (let c = 2; c <= 6; c++) celula(l, c, null, { font: { size: 9 }, alignment: { horizontal: 'center', shrinkToFit: true }, border: bordas });
+    }
+    l++;
+  });
+  unir(l, 1, 6);
+  celula(l, 1, 'Observações:', { font: { bold: true }, alignment: { vertical: 'top' }, border: bordas });
+  f.getRow(l).height = 30;
+  return l + 3; // duas linhas em branco entre horários
+}
+
+async function gerarModeloGrelha(escolaId, corEscola) {
+  const cat = await catalogoEscola(escolaId);
+  const tempos = await temposDaEscola(escolaId);
+  const [[escola]] = await pool.query('SELECT nome FROM escolas WHERE id = ?', [escolaId]);
+  const ordenar = (arr) => [...arr].sort((a, b) => a.localeCompare(b, 'pt'));
+  const agora = new Date();
+  const ano = agora.getMonth() >= 6 ? agora.getFullYear() : agora.getFullYear() - 1; // o ano letivo começa no verão
+  const anoLetivo = `${ano}/${ano + 1}`;
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = MARCA.nome;
+  const f = wb.addWorksheet('Horários', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  f.columns = [{ width: 13 }, { width: 24 }, { width: 24 }, { width: 24 }, { width: 24 }, { width: 24 }];
+
+  // Um bloco por professor ativo (com o nome já escrito); sem professores, 3 blocos em branco
+  const nomes = ordenar(cat.professores.map((p) => p.nome)).slice(0, MAX_BLOCOS);
+  let linha = 1;
+  (nomes.length ? nomes : ['', '', '']).forEach((professor) => {
+    linha = blocoHorario(f, linha, { escola: escola ? escola.nome : '', professor, anoLetivo, tempos });
+  });
+
+  folhaInstrucoes(wb, 'Importar horários (um horário por professor)', [
+    'Preencha a folha "Horários": cada bloco é o horário de um professor, igual ao horário impresso da escola.',
+    nomes.length
+      ? 'Já há um bloco para cada professor da escola. Para mais professores, copie um bloco inteiro (do título às Observações) para baixo.'
+      : 'Escreva o nome do professor no campo "Professor" de cada bloco. Para mais professores, copie um bloco inteiro (do título às Observações) para baixo.',
+    '',
+    'Em cada aula escreva: turma - disciplina - sala',
+    '• Exemplo: 10º ASBD1 - ICS - S19 (a sala é opcional: 10º ASBD1 - ICS).',
+    '• Uma aula de 2 tempos: escreva o mesmo texto nos 2 tempos seguidos.',
+    '• Coord, DT, Manutenção PC e outras notas podem ficar no horário: aparecem na pré-visualização, mas não são importadas como aulas.',
+    '',
+    'Regras:',
+    '• O nome do professor é obrigatório (campo "Professor"). Os outros campos do cabeçalho são só informativos.',
+    '• Não altere as horas nem os dias da grelha: as horas são os tempos da escola (Definições).',
+    `• Tempos da escola: ${letivos(tempos).map((t) => `${t.inicio}–${t.fim}`).join(', ')}.`,
+    '• Também pode carregar o PDF deste horário (exportado do Excel/Word); fotografias e digitalizações não servem.',
+    '',
+    'Dicas:',
+    '• Veja na folha "Listas" os nomes das turmas e disciplinas que já existem na escola.',
+    '• Professores, turmas e disciplinas que ainda não existem podem ser criados durante a importação.',
+    '• Antes de gravar, o site mostra uma pré-visualização com as aulas de cada professor e os erros encontrados.'
+  ]);
+  folhaListas(wb, [
+    { titulo: 'Turmas da escola', valores: ordenar(cat.turmas.map((t) => t.nome)) },
+    { titulo: 'Disciplinas da escola', valores: ordenar(cat.disciplinas.map((d) => d.nome)) }
+  ]);
+  return wb;
+}
+
 async function gerarModelo(escolaId, tipo, corEscola) {
+  if (tipo === 'horarios') return gerarModeloGrelha(escolaId, corEscola);
   const cor = corEscola || COR_PADRAO;
   const cat = await catalogoEscola(escolaId);
   const SLOTS_LETIVOS = letivos(await temposDaEscola(escolaId));
@@ -98,6 +218,7 @@ async function gerarModelo(escolaId, tipo, corEscola) {
       { titulo: 'Turmas da escola', valores: ordenar(cat.turmas.map((t) => t.nome)) }
     ]);
   } else {
+    // Modelo em lista (uma linha por aula): continua a ser aceite na importação
     const f = wb.addWorksheet('Horários');
     f.columns = [
       { header: 'Turma *', key: 'turma', width: 16 },

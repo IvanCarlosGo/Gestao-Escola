@@ -76,6 +76,26 @@
             })();
           </script>
 
+          <% if (componentes.length) { %>
+            <div class="info-box turmas-juntas-info">
+              <i class="fa-solid fa-link"></i>
+              <span>
+                <strong>Turma junta:</strong> as aulas desta grelha são dadas às turmas
+                <% componentes.forEach((c, i) => { %><%= i ? (i === componentes.length - 1 ? ' e ' : ', ') : '' %><% if (c.id) { %><a href="/horarios?turma_id=<%= c.id %>"><%= c.nome %></a><% } else { %><%= c.nome %><% } %><% }) %>
+                ao mesmo tempo, e também aparecem na grelha de cada uma.
+              </span>
+            </div>
+          <% } else if (turmasJuntas.length) { %>
+            <div class="info-box turmas-juntas-info">
+              <i class="fa-solid fa-link"></i>
+              <span>
+                Esta turma também tem aulas juntas com outras turmas, em
+                <% turmasJuntas.forEach((t, i) => { %><%= i ? ', ' : '' %><a href="/horarios?turma_id=<%= t.id %>"><%= t.nome %></a><% }) %>
+                (a tracejado na grelha). Essas aulas editam-se na grelha da turma junta.
+              </span>
+            </div>
+          <% } %>
+
           <%- include('../partials/horario-editor', {
             modo: 'turma',
             fixoId: turma.id,

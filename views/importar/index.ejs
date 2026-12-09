@@ -77,26 +77,25 @@ Maria Costa"></textarea>
               <span class="import-num">2</span>
               <div>
                 <h3>Horários</h3>
-                <p>As aulas de cada turma: dia, hora, disciplina, professor e sala. Aceita o modelo em lista ou o <strong>horário do professor em grelha</strong> (PDF ou Excel).</p>
+                <p>O horário de cada professor, no formato do horário impresso da escola: um bloco por professor, com as horas nas linhas e os dias nas colunas. Aceita o <strong>Excel</strong> ou o <strong>PDF</strong>, com um ou vários professores (também vários na mesma página).</p>
               </div>
             </div>
 
             <ol class="import-passos">
               <li>
-                <strong>Descarregue o modelo</strong> — com listas para escolher turma, dia, hora, disciplina e professor.
+                <strong>Descarregue o modelo</strong> — um bloco por professor, já com os tempos da escola.
                 <a href="/importar/modelo/horarios" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-excel"></i> Modelo de horários</a>
               </li>
-              <li><strong>Preencha</strong> uma linha por aula. Sem "Fim", a aula ocupa um bloco.</li>
-              <li><strong>Carregue o ficheiro</strong> e confirme na pré-visualização.</li>
+              <li><strong>Preencha</strong> o nome do professor e, em cada aula, <em>turma - disciplina - sala</em> (ex.: 10º ASBD1 - ICS - S19).</li>
+              <li><strong>Carregue o Excel, ou o PDF</strong> exportado dele, e confirme na pré-visualização.</li>
             </ol>
 
             <div class="info-box import-grelha-info">
               <i class="fa-solid fa-table-cells"></i>
               <span>
-                <strong>Também pode carregar o horário do professor em grelha</strong> (PDF exportado do Word/Excel, ou o próprio Excel):
-                horas nas linhas (ex.: 7:30-8:20), dias nas colunas (2ª Feira… 6ª Feira) e, em cada aula, <em>turma - disciplina - sala</em>
-                (ex.: 10º ASBD1 - ICS - S19). Aulas iguais seguidas contam como uma aula de 2 tempos; "Coord" e outras notas são ignoradas.
-                Fotografias e digitalizações não servem: o PDF tem de ter texto.
+                Aulas iguais em tempos seguidos contam como uma aula de 2 ou mais tempos. <em>Coord</em>, <em>DT</em>, <em>Manutenção PC</em> e outras notas
+                aparecem na pré-visualização, mas não são importadas como aulas. O PDF tem de ter texto (fotografias e digitalizações não servem).
+                Ainda aceita o <a href="/importar/modelo/horarios-lista">modelo antigo em lista</a> (uma linha por aula).
               </span>
             </div>
 
@@ -106,7 +105,7 @@ Maria Costa"></textarea>
                 <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx), CSV ou PDF</span>
               </label>
               <div class="form-group import-professor">
-                <label for="importProfessor">Professor do horário <small class="hint">(só para o horário em grelha de um professor)</small></label>
+                <label for="importProfessor">Professor do horário <small class="hint">(normalmente não é preciso: o nome vem do campo "Professor" de cada horário)</small></label>
                 <select name="professor_id" id="importProfessor" data-pesquisa="Escreva o nome do professor…">
                   <option value="">Detetar no ficheiro (campo "Professor")</option>
                   <% professores.forEach((p) => { %><option value="<%= p.id %>"><%= p.nome %></option><% }) %>
@@ -117,8 +116,8 @@ Maria Costa"></textarea>
                 <span>Criar as disciplinas e turmas que ainda não existem</span>
               </label>
               <label class="checkbox-row">
-                <input type="checkbox" name="criar_professores" value="1">
-                <span>Criar os professores que ainda não existem <small class="hint">(só com o nome — atenção a erros de escrita)</small></span>
+                <input type="checkbox" name="criar_professores" value="1" checked>
+                <span>Criar os professores que ainda não existem <small class="hint">(com o nome do horário — confira os nomes na pré-visualização)</small></span>
               </label>
               <label class="checkbox-row">
                 <input type="checkbox" name="substituir" value="1">
@@ -129,7 +128,7 @@ Maria Costa"></textarea>
 
             <div class="info-box">
               <i class="fa-solid fa-lightbulb"></i>
-              <span>Importe primeiro os <strong>professores</strong> e depois os <strong>horários</strong>. Nada é gravado sem passar pela pré-visualização.</span>
+              <span>O horário já cria os <strong>professores</strong> que faltam (pelo nome). Para guardar também o email e o telefone, importe-os em <strong>Professores</strong>. Nada é gravado sem passar pela pré-visualização.</span>
             </div>
           </section>
 

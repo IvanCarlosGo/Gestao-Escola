@@ -1,5 +1,7 @@
 // Horário em grelha, por professor (PDF ou Excel): horas nas linhas, dias nas colunas e,
 // em cada célula, "10º ASBD1 - ICS - S19" (turma - disciplina - sala).
+// Uma página (ou folha) pode ter vários horários, um por professor (campo "Professor" no cabeçalho de cada um).
+// Células que não são aulas (Coord, DT, Manutenção PC…) são "outras atividades": mostradas, mas não importadas.
 // Converte a grelha nas mesmas linhas da importação em lista { turma, dia, inicio, fim, disciplina, professor, sala }.
 const ExcelJS = require('exceljs');
 const { chave, limpo } = require('./comum');
@@ -41,9 +43,23 @@ function aulaDaCelula(texto) {
   return { turma: partes[0], disciplina: partes[1], sala: partes[2] || '' };
 }
 
+// Célula com o rótulo "Professor" (ou "Professor: Nome") do cabeçalho de um horário
+const ehRotuloProfessor = (c) => /^professor(?:\(a\))?\s*:?$/i.test(limpo(c.texto)) || /^professor(?:\(a\))?\s*:\s*\S/i.test(limpo(c.texto));
+
+// Vários horários na mesma página/folha: corta-a por cada rótulo "Professor".
+// O corte fica umas linhas acima do rótulo, para o título ("Escola…", "Horário do(a) Professor(a)") ir com o seu horário.
+function separarHorarios(celulas) {
+  const rotulos = celulas.filter(ehRotuloProfessor).sort((a, b) => a.y - b.y);
+  if (rotulos.length < 2) return [celulas];
+  const cortes = rotulos.map((r, i) => (i ? r.y - r.altura * 2.5 : -Infinity));
+  return cortes
+    .map((de, i) => celulas.filter((c) => c.y >= de && (i === cortes.length - 1 || c.y < cortes[i + 1])))
+    .filter((bloco) => bloco.length);
+}
+
 // Nome do professor no cabeçalho: o texto a seguir a "Professor" (na mesma linha ou numa vizinha)
 function professorDoCabecalho(celulas) {
-  const rotulo = celulas.find((c) => /^professor(?:\(a\))?\s*:?$/i.test(limpo(c.texto)) || /^professor(?:\(a\))?\s*:\s*\S/i.test(limpo(c.texto)));
+  const rotulo = celulas.find(ehRotuloProfessor);
   if (!rotulo) return '';
   const emLinha = /^professor(?:\(a\))?\s*:\s*(.+)$/i.exec(limpo(rotulo.texto));
   if (emLinha) return emLinha[1];
@@ -95,24 +111,45 @@ function interpretarGrelha(celulas, { pagina = 1 } = {}) {
 
   const texto = (k) => (ocupadas.get(k) || []).sort((a, b) => a.y - b.y || a.x - b.x).map((c) => limpo(c.texto)).join(' ').trim();
   const linhas = [];
-  const ignoradas = [];
+  const outras = []; // { texto, dia, inicio, fim }: Coord, DT, Manutenção PC…
   for (const { dia } of dias) {
     let atual = null;
+    const fechar = () => { if (atual) (atual.aula ? linhas : outras).push(atual); };
     rotulos.forEach((r, i) => {
       const t = texto(`${dia}|${i}`);
       const aula = t ? aulaDaCelula(t) : null;
-      if (t && !aula) ignoradas.push(`${t} (${NOMES_DIA[dia]} ${r.horas.inicio})`);
-      // Mesma aula no tempo seguinte (sem intervalo grande nem mudança de turno): a aula continua
-      const continua = aula && atual && chave(atual.texto) === chave(t)
+      // Mesma aula (ou atividade) no tempo seguinte, sem intervalo grande nem mudança de turno: continua
+      const continua = t && atual && chave(atual.texto) === chave(t)
         && minutos(r.horas.inicio) - minutos(atual.fim) <= SALTO_MAXIMO
         && (atual.inicio < INICIO_TARDE) === (r.horas.inicio < INICIO_TARDE);
       if (continua) { atual.fim = r.horas.fim; return; }
-      if (atual) linhas.push(atual);
-      atual = aula ? { ...aula, texto: t, dia, inicio: r.horas.inicio, fim: r.horas.fim } : null;
+      fechar();
+      atual = t ? { ...(aula || {}), aula: Boolean(aula), texto: t, dia, inicio: r.horas.inicio, fim: r.horas.fim } : null;
     });
-    if (atual) linhas.push(atual);
+    fechar();
   }
-  return { linhas, ignoradas, professor: professorDoCabecalho(celulas), pagina };
+  const tempos = rotulos.map((r) => r.horas);
+  return { linhas, outras, tempos, professor: professorDoCabecalho(celulas), pagina };
+}
+
+// Número de tempos (linhas da grelha) entre o início e o fim de uma aula
+const temposEntre = (tempos, inicio, fim) => tempos.filter((t) => t.inicio >= inicio && t.fim <= fim).length || 1;
+
+// Tempos do dia tal como estão no ficheiro (linhas de horas da grelha), com os intervalos:
+// um salto de 20 min ou mais no mesmo turno (ex.: 10:20–10:40) é um intervalo; o almoço (mudança de turno) não conta
+function temposDoFicheiro(grelhas) {
+  const porInicio = new Map();
+  grelhas.forEach((g) => g.tempos.forEach((t) => porInicio.set(t.inicio, t)));
+  const aulas = [...porInicio.values()].sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const tempos = [];
+  aulas.forEach((t, i) => {
+    const ant = aulas[i - 1];
+    if (ant && minutos(t.inicio) - minutos(ant.fim) > SALTO_MAXIMO && (ant.inicio < INICIO_TARDE) === (t.inicio < INICIO_TARDE)) {
+      tempos.push({ inicio: ant.fim, fim: t.inicio, intervalo: true });
+    }
+    tempos.push({ inicio: t.inicio, fim: t.fim });
+  });
+  return tempos;
 }
 
 // ---------- PDF ----------
@@ -131,11 +168,21 @@ async function celulasDoPdf(buffer) {
     const brutos = items
       .filter((it) => it.str && it.str.trim())
       .map((it) => ({ texto: it.str, x: it.transform[4], fim: it.transform[4] + it.width, y: height - it.transform[5], altura: Math.abs(it.transform[3]) || it.height || 10 }))
-      .sort((a, b) => a.y - b.y || a.x - b.x);
-    const celulas = [];
+      .sort((a, b) => a.y - b.y);
+    // Agrupa por linha (o y pode variar umas décimas na mesma linha) e ordena cada linha da esquerda para a direita;
+    // sem isto, "13:00-13:50" podia vir depois da célula ao lado e ser colado a ela
+    const linhasTexto = [];
     brutos.forEach((it) => {
+      const linha = linhasTexto[linhasTexto.length - 1];
+      if (linha && Math.abs(linha[0].y - it.y) <= it.altura * 0.4) linha.push(it);
+      else linhasTexto.push([it]);
+    });
+    const celulas = [];
+    linhasTexto.flatMap((l) => l.sort((a, b) => a.x - b.x)).forEach((it) => {
       const ultima = celulas[celulas.length - 1];
-      if (ultima && Math.abs(ultima.y - it.y) <= it.altura * 0.4 && it.x - ultima.fim <= it.altura * 0.6) {
+      const distancia = ultima ? it.x - ultima.fim : Infinity;
+      // Só junta pedaços realmente seguidos (sem sobreposição grande nem espaço de outra coluna)
+      if (ultima && Math.abs(ultima.y - it.y) <= it.altura * 0.4 && distancia >= -it.altura * 0.3 && distancia <= it.altura * 0.6) {
         ultima.texto += (it.x - ultima.fim > it.altura * 0.15 ? ' ' : '') + it.texto;
         ultima.fim = it.x + (it.fim - it.x);
       } else celulas.push({ ...it });
@@ -189,7 +236,9 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
     return null;
   }
 
-  const grelhas = paginas.map((celulas, i) => interpretarGrelha(celulas, { pagina: i + 1 })).filter(Boolean);
+  const grelhas = paginas
+    .flatMap((celulas, i) => separarHorarios(celulas).map((bloco) => interpretarGrelha(bloco, { pagina: i + 1 })))
+    .filter(Boolean);
   if (!grelhas.length) {
     return nome.endsWith('.pdf')
       ? { erro: 'Não encontrei um horário no PDF: são precisos os dias (2ª Feira… 6ª Feira, ou Segunda… Sexta) numa linha e as horas (ex.: 7:30-8:20) numa coluna.' }
@@ -197,14 +246,22 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
   }
 
   const avisos = [];
-  const professores = [];
+  const professores = []; // { nome, pagina, aulas, tempos, outras: ['Coord (Quarta 10:40–12:30)', …] }
   const linhas = [];
+  const escolhido = limpo(professorEscolhido);
   grelhas.forEach((g) => {
-    const professor = limpo(professorEscolhido) || g.professor;
-    const onde = grelhas.length > 1 ? ` (página ${g.pagina})` : '';
-    if (professor) professores.push(professor + onde);
-    else avisos.push(`Não encontrei o nome do professor${onde}: escolha-o em "Professor do horário" e carregue o ficheiro outra vez.`);
-    if (g.ignoradas.length) avisos.push(`Células que não são aulas, ignoradas${onde}: ${g.ignoradas.join('; ')}.`);
+    // O professor escolhido no formulário só manda quando o ficheiro tem um único horário;
+    // com vários, só preenche os horários sem nome
+    const professor = (grelhas.length === 1 && escolhido) || g.professor || escolhido;
+    const onde = paginas.length > 1 ? ` (página ${g.pagina})` : '';
+    if (!professor) avisos.push(`Não encontrei o nome do professor de um horário${onde}: escolha-o em "Professor do horário" e carregue o ficheiro outra vez.`);
+    professores.push({
+      nome: professor || '(sem nome)',
+      pagina: g.pagina,
+      aulas: g.linhas.length,
+      tempos: g.linhas.reduce((n, l) => n + temposEntre(g.tempos, l.inicio, l.fim), 0),
+      outras: g.outras.map((o) => `${o.texto} (${NOMES_DIA[o.dia]} ${o.inicio}–${o.fim})`)
+    });
     g.linhas.forEach((l) => linhas.push({
       linha: linhas.length + 1,
       turma: l.turma,
@@ -217,7 +274,7 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
     }));
   });
   if (!linhas.length) return { erro: 'Encontrei a grelha do horário, mas nenhuma aula no formato "10º ASBD1 - ICS - S19" (turma - disciplina - sala).' };
-  return { linhas, avisos, professores };
+  return { linhas, avisos, professores, tempos: temposDoFicheiro(grelhas) };
 }
 
-module.exports = { lerGrelha, interpretarGrelha, aulaDaCelula, horasDoRotulo, diaDoCabecalho };
+module.exports = { lerGrelha, interpretarGrelha, separarHorarios, celulasDoPdf, aulaDaCelula, horasDoRotulo, diaDoCabecalho };

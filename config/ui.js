@@ -34,12 +34,13 @@ function diasUteisMes(hoje = new Date()) {
 // Turmas: o nome guardado é "<ano>º<letra>" (ex: "10ºA") ou, com nome próprio, "<ano>º <nome>" (ex: "10º ASIBD1")
 const ANOS_ESCOLARES = ['7', '8', '9', '10', '11', '12'];
 const LETRAS_TURMA = 'ABCDEFGHIJKL'.split('');
-const NOME_TURMA_VALIDO = /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 -]{0,19}$/;
+// "+" junta turmas na mesma aula (ex.: CR+EE)
+const NOME_TURMA_VALIDO = /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 +-]{0,19}$/;
 
-// "10ºA" -> { ano: '10', letra: 'A' }; "10º ASIBD1" -> { ano: '10', letra: 'ASIBD1' }
+// "10ºA" -> { ano: '10', letra: 'A' }; "10º ASIBD1" -> { ano: '10', letra: 'ASIBD1' }; "11º CR+EE" -> { ano: '11', letra: 'CR+EE' }
 // Nomes sem ano no início devolvem { ano: null, letra: null }
 function partesTurma(nome) {
-  const m = String(nome || '').trim().match(/^(\d{1,2})\s*[º°]?\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 -]*)$/);
+  const m = String(nome || '').trim().match(/^(\d{1,2})\s*[º°]?\s*([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 +-]*)$/);
   if (!m) return { ano: null, letra: null };
   const letra = m[2].trim();
   return { ano: m[1], letra: letra.length === 1 ? letra.toUpperCase() : letra };
@@ -50,6 +51,39 @@ function nomeTurma(ano, letra) {
   if (!ano || !nome) return '';
   // Uma letra fica colada ("10ºA"); um nome próprio leva espaço ("10º ASIBD1")
   return nome.length === 1 ? `${ano}º${nome.toUpperCase()}` : `${ano}º ${nome}`;
+}
+
+// ---------- Turmas juntas ("11º CR+EE": o 11º CR e o 11º EE na mesma aula) ----------
+
+const chaveTurma = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+// "11º CR+EE", "11º CR + EE", "11º CR+11º EE" -> ['11º CR', '11º EE']; turma normal -> [nome]
+function componentesTurma(nome) {
+  const texto = String(nome || '').trim();
+  const partes = texto.split('+').map((p) => p.trim()).filter(Boolean);
+  if (partes.length < 2) return [texto];
+  let ano = null;
+  return partes.map((p) => {
+    const m = /^(\d{1,2})\s*(?:\.º|º\.|[º°ª])?\s*(.+)$/.exec(p);
+    if (m) { ano = m[1]; return nomeTurma(m[1], m[2]); }
+    return ano ? nomeTurma(ano, p) : p;
+  });
+}
+
+// ['11º CR', '11º EE'] -> "11º CR+EE" (com anos diferentes: "11º CR+12º EE")
+function nomeTurmaJunta(componentes) {
+  const ps = componentes.map(partesTurma);
+  if (ps.every((p) => p.ano && p.ano === ps[0].ano)) return `${ps[0].ano}º ${ps.map((p) => p.letra).join('+')}`;
+  return componentes.join('+');
+}
+
+const ehTurmaJunta = (nome) => componentesTurma(nome).length > 1;
+
+// Duas turmas partilham alunos? (a mesma, uma junta que inclui a outra, ou duas juntas com uma turma em comum)
+function turmasCruzam(nomeA, nomeB) {
+  const a = componentesTurma(nomeA).map(chaveTurma);
+  const b = componentesTurma(nomeB).map(chaveTurma);
+  return a.some((x) => b.includes(x));
 }
 
 // "2025-09-22" -> "22 Set 2025"
@@ -78,5 +112,6 @@ function ordenarPorNome(lista, campo = 'nome') {
 module.exports = {
   ordenarPorNome,
   iniciais, avatarCor, MOTIVOS_FALTA, diasUteisMes, dataCurta, dataNumerica,
-  ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma
+  ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma,
+  componentesTurma, nomeTurmaJunta, ehTurmaJunta, turmasCruzam
 };

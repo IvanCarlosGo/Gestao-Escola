@@ -1,5 +1,6 @@
 // Importação de horários: análise (pré-visualização) e gravação
 const { DIAS_SEMANA, labelDia, letivos, temposDaEscola } = require('../horarioSlots');
+const { turmasCruzam } = require('../ui');
 const {
   EMAIL_VALIDO, chave, limpo, catalogoEscola, criarResolvedores, criarGarantidores, emTransacao, contarEstados
 } = require('./comum');
@@ -32,6 +33,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     return p.length >= 2 ? `${p[0]}|${p[p.length - 1]}` : null;
   };
 
+  const professoresEmFalta = new Set(); // nomes do ficheiro sem professor na escola (sem "criar professores")
   function professor(texto, erros, avisos = []) {
     const t = limpo(texto);
     if (EMAIL_VALIDO.test(t)) {
@@ -53,6 +55,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
       }
     }
     if (opcoes.criarProfessores && !EMAIL_VALIDO.test(t)) return { nova: true, nome: t };
+    if (!EMAIL_VALIDO.test(t)) professoresEmFalta.add(t);
     erros.push(`O professor "${t}" não existe. Importe primeiro os professores ou ative "Criar professores em falta".`);
     return null;
   }
@@ -120,16 +123,22 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
       && o.inicio === aula.inicio && o.fim === aula.fim);
     if (igual) return { ...base, estado: 'ignorada', descricao: `Já existe ${igual.onde}.` };
 
-    const daTurma = sobrepostas.find((o) => o.turma === aula.turma);
+    // Mesma turma e mesma disciplina com outro professor ao mesmo tempo: co-docência (aula partilhada), não é conflito
+    const mesmaAula = (o) => o.turma === aula.turma && o.disc === aula.disc;
+    const partilhada = sobrepostas.find((o) => mesmaAula(o) && o.prof !== aula.prof);
+    // Turmas juntas ("11º CR+EE") chocam com as aulas de cada uma das turmas (11º CR, 11º EE) e vice-versa
+    const daTurma = sobrepostas.find((o) => (o.turma === aula.turma || turmasCruzam(o.turmaNome, aula.turmaNome)) && !mesmaAula(o));
     const doProf = sobrepostas.find((o) => o.prof === aula.prof);
-    const daSala = aula.sala ? sobrepostas.find((o) => o.sala === aula.sala) : null;
+    // Sala ocupada por outra aula: só aviso (o horário oficial da escola é que manda)
+    const daSala = aula.sala ? sobrepostas.find((o) => o.sala === aula.sala && !mesmaAula(o)) : null;
     // Linhas que só falham por chocarem com aulas já gravadas: resolvem-se substituindo o horário dessas turmas
-    if ([daTurma, doProf, daSala].some((o) => o && o.onde === 'no horário atual')) {
-      r.conflitoComAtual = { turmas: [daTurma, doProf, daSala].filter((o) => o && o.onde === 'no horário atual').map((o) => o.turmaNome) };
+    if ([daTurma, doProf].some((o) => o && o.onde === 'no horário atual')) {
+      r.conflitoComAtual = { turmas: [daTurma, doProf].filter((o) => o && o.onde === 'no horário atual').map((o) => o.turmaNome) };
     }
     if (daTurma) r.erros.push(`Conflito: o ${daTurma.turmaNome} já tem ${daTurma.discNome} (${daTurma.profNome}) das ${intervalo(daTurma)} ${daTurma.onde}.`);
     if (doProf) r.erros.push(`Conflito: ${doProf.profNome} já tem aula no ${doProf.turmaNome} das ${intervalo(doProf)} ${doProf.onde}.`);
-    if (daSala) r.erros.push(`Conflito: a ${r.sala} já está ocupada pelo ${daSala.turmaNome} das ${intervalo(daSala)} ${daSala.onde}.`);
+    if (partilhada) r.avisos.push(`Aula partilhada com ${partilhada.profNome} (co-docência: mesma turma e disciplina, ${intervalo(partilhada)} ${partilhada.onde}).`);
+    if (daSala) r.avisos.push(`A ${r.sala} também tem o ${daSala.turmaNome} das ${intervalo(daSala)} ${daSala.onde}.`);
     if (r.erros.length) return { ...base, estado: 'erro', descricao, conflitoComAtual: r.conflitoComAtual };
 
     ocupacoes.push(aula);
@@ -143,7 +152,8 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
   });
 
   const validas = resultado.filter((x) => x.plano);
-  const novas = (campo) => [...new Set(validas.map((x) => x.plano[campo]).filter((x) => x.nova).map((x) => x.nome))];
+  // Nomes novos sem repetições (maiúsculas/acentos diferentes contam como o mesmo, tal como ao gravar)
+  const novas = (campo) => [...new Map(validas.map((x) => x.plano[campo]).filter((x) => x.nova).map((x) => [chave(x.nome), x.nome])).values()];
   const aApagar = cat.horarios.filter((h) => turmasSubstituir.has(h.turma_id));
 
   return {
@@ -154,6 +164,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
       novasDisciplinas: novas('disciplina'),
       novasTurmas: novas('turma'),
       novosProfessores: novas('professor'),
+      professoresEmFalta: [...professoresEmFalta],
       aulasApagar: aApagar.length,
       turmasApagar: [...new Set(aApagar.map((h) => h.turma_nome))],
       // Linhas em conflito com o horário já gravado (sem a opção "substituir")

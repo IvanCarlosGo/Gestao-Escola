@@ -1,6 +1,6 @@
 // Utilidades partilhadas pela importação de professores e de horários
 const { pool } = require('../db');
-const { partesTurma, nomeTurma } = require('../ui');
+const { partesTurma, nomeTurma, componentesTurma, nomeTurmaJunta, ehTurmaJunta } = require('../ui');
 
 const MAX_LINHAS = 2000;
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -52,6 +52,21 @@ function criarResolvedores(cat, { criarEmFalta }) {
     const original = limpo(texto);
     const direta = turmas.get(chave(original));
     if (direta) return { id: direta.id, nome: direta.nome };
+
+    // Turmas juntas na mesma aula: "11º CR+EE", "11º CR + EE", "11º CR+11º EE" -> "11º CR+EE"
+    if (ehTurmaJunta(original)) {
+      const componentes = componentesTurma(original.replace(/\.º|º\.|ª/g, 'º'));
+      if (componentes.some((c) => !partesTurma(c).ano)) {
+        erros.push(`Turma "${original}" inválida: nas turmas juntas use o ano e as turmas, por exemplo 11º CR+EE.`);
+        return null;
+      }
+      const nome = nomeTurmaJunta(componentes);
+      const existente = turmas.get(chave(nome));
+      if (existente) return { id: existente.id, nome: existente.nome };
+      if (criarEmFalta) return { nova: true, nome };
+      erros.push(`A turma "${nome}" não existe.`);
+      return null;
+    }
 
     // "10A", "10 A", "10.º A" -> "10ºA"; "10 ASIBD1" -> "10º ASIBD1"
     const { ano, letra } = partesTurma(original.replace(/\.º|º\.|ª/g, 'º'));

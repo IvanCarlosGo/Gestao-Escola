@@ -37,14 +37,83 @@
           <div class="mini-stat"><span class="mini-stat-label">Com erros</span><span class="mini-stat-value <%= r.erro ? 'text-danger' : '' %>"><%= r.erro %></span></div>
         </div>
 
+        <%
+          // Campos escondidos comuns aos formulários que voltam a analisar as mesmas linhas
+          const leituraJson = locals.leitura ? JSON.stringify({ avisos: leitura.avisos, professores: leitura.professores, tempos: leitura.tempos }) : '';
+          const camposReanalise = (extra = {}) => {
+            const campos = { dados, origem, leitura: leituraJson,
+              criar_em_falta: opcoes.criarEmFalta ? '1' : '', criar_professores: opcoes.criarProfessores ? '1' : '', substituir: opcoes.substituir ? '1' : '',
+              ...extra };
+            return Object.entries(campos).filter(([, v]) => v).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapeAttr(v)}">`).join('');
+          };
+          function escapeAttr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        %>
+
+        <% if (locals.temposAplicados) { %>
+          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> Os tempos da escola foram atualizados com os do ficheiro (pode ajustá-los em <a href="/configuracoes#horario-escola">Definições</a>).</div>
+        <% } %>
+
         <% if (locals.leitura) { %>
-          <%# Horário em grelha (PDF/Excel por professor): o que foi lido do ficheiro %>
-          <div class="alert alert-info previa-avisos">
-            <i class="fa-solid fa-table-cells"></i>
+          <%# Horário em grelha (PDF/Excel por professor): o que foi lido do ficheiro, por professor %>
+          <div class="card previa-grelha">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-table-cells"></i> Horários lidos do ficheiro</h3>
+              <span class="badge badge-neutral"><%= leitura.professores.length %> <%= leitura.professores.length === 1 ? 'professor' : 'professores' %> · <%= analise.linhas.length %> aulas</span>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr><th>Professor</th><th>Pág.</th><th>Aulas</th><th>Tempos</th><th>Outras atividades <small class="hint">(não importadas)</small></th></tr>
+                </thead>
+                <tbody>
+                  <% leitura.professores.forEach((p) => { %>
+                    <tr>
+                      <td><strong><%= p.nome %></strong></td>
+                      <td class="cell-muted"><%= p.pagina %></td>
+                      <td><%= p.aulas %></td>
+                      <td><%= p.tempos %>t</td>
+                      <td class="cell-muted"><%= p.outras.length ? p.outras.join(' · ') : '—' %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <p class="cell-muted previa-grelha-nota">Aulas iguais seguidas (sem intervalo pelo meio) contam como uma aula de vários tempos. Coord, DT e outras notas não são aulas e não são importadas.</p>
+            <% if (leitura.avisos.length) { %>
+              <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul></div>
+            <% } %>
+          </div>
+
+          <% if (leitura.temposDiferentes) { %>
+            <%# As horas do ficheiro não são as da escola: as aulas fora dos tempos não aparecem bem na grelha %>
+            <div class="alert alert-warning previa-avisos">
+              <i class="fa-solid fa-clock"></i>
+              <div>
+                <strong>As horas do ficheiro são diferentes dos tempos da escola.</strong>
+                <div class="previa-tempos">
+                  <span><em>Ficheiro:</em> <%= leitura.tempos.filter(t => !t.intervalo).map(t => t.inicio + '–' + t.fim).join(', ') %></span>
+                  <span><em>Escola:</em> <%= leitura.temposEscola.map(t => t.inicio + '–' + t.fim).join(', ') %></span>
+                </div>
+                Se o ficheiro está certo, use os tempos do ficheiro como horário da escola (o mesmo que alterar em Definições).
+                <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
+                  <%- camposReanalise({ aplicar_tempos: '1' }) %>
+                  <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-clock-rotate-left"></i> Usar os tempos do ficheiro</button>
+                </form>
+              </div>
+            </div>
+          <% } %>
+        <% } %>
+
+        <% if (!ehProf && r.professoresEmFalta && r.professoresEmFalta.length && !opcoes.criarProfessores) { %>
+          <div class="alert alert-warning previa-avisos">
+            <i class="fa-solid fa-user-plus"></i>
             <div>
-              <strong>Horário em grelha</strong><% if (leitura.professores.length) { %> de <%= leitura.professores.join(', ') %><% } %>:
-              <%= analise.linhas.length %> aula(s) encontradas (aulas iguais seguidas contam como uma aula de vários tempos).
-              <% if (leitura.avisos.length) { %><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul><% } %>
+              <strong><%= r.professoresEmFalta.length %> professor(es) do ficheiro ainda não existem na escola:</strong> <%= r.professoresEmFalta.join(', ') %>.
+              <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
+                <%- camposReanalise({ criar_professores: '1' }) %>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Criar estes professores</button>
+                <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
+              </form>
             </div>
           </div>
         <% } %>
@@ -58,11 +127,7 @@
               (por exemplo de uma importação anterior).
               Se este ficheiro é o novo horário destas turmas, substitua o horário atual delas: as aulas antigas das turmas do ficheiro são apagadas e trocadas pelas do ficheiro.
               <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
-                <input type="hidden" name="dados" value="<%= dados %>">
-                <input type="hidden" name="origem" value="<%= origem %>">
-                <input type="hidden" name="substituir" value="1">
-                <% if (opcoes.criarEmFalta) { %><input type="hidden" name="criar_em_falta" value="1"><% } %>
-                <% if (opcoes.criarProfessores) { %><input type="hidden" name="criar_professores" value="1"><% } %>
+                <%- camposReanalise({ substituir: '1' }) %>
                 <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-arrows-rotate"></i> Substituir o horário destas turmas</button>
                 <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
               </form>

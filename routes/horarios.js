@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { DIAS_SEMANA, labelDia, montarGrelha, temposDaEscola } = require('../config/horarioSlots');
-const { partesTurma } = require('../config/ui');
+const { partesTurma, turmasCruzam, componentesTurma, ehTurmaJunta } = require('../config/ui');
 
 const hhmm = (hora) => String(hora || '').slice(0, 5);
 
@@ -19,7 +19,8 @@ function redirectGrelha(req, res, turmaId, chave, mensagem) {
 }
 
 // Devolve uma mensagem de erro se a aula colidir com outra da turma, do professor ou da sala
-async function verificarConflitos(escolaId, { id, turma_id, professor_id, dia_semana, hora_inicio, hora_fim, sala }) {
+// Mesma turma e mesma disciplina com outro professor é co-docência (aula partilhada): permitido
+async function verificarConflitos(escolaId, { id, turma_id, professor_id, disciplina_id, dia_semana, hora_inicio, hora_fim, sala }) {
   const [sobrepostas] = await pool.query(
     `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, t.nome AS turma_nome
      FROM horarios h
@@ -32,7 +33,11 @@ async function verificarConflitos(escolaId, { id, turma_id, professor_id, dia_se
 
   const intervalo = (h) => `${hhmm(h.hora_inicio)}–${hhmm(h.hora_fim)}`;
 
-  const daTurma = sobrepostas.find((h) => String(h.turma_id) === String(turma_id));
+  const mesmaAula = (h) => String(h.turma_id) === String(turma_id) && String(h.disciplina_id) === String(disciplina_id);
+  // Turmas juntas ("11º CR+EE") chocam com as aulas de cada uma das turmas (11º CR, 11º EE) e vice-versa
+  const [[turmaAula]] = await pool.query("SELECT nome FROM turmas WHERE id = ?", [turma_id]);
+  const mesmaTurma = (h) => String(h.turma_id) === String(turma_id) || (turmaAula && turmasCruzam(h.turma_nome, turmaAula.nome));
+  const daTurma = sobrepostas.find((h) => mesmaTurma(h) && !mesmaAula(h));
   if (daTurma) {
     return `O ${daTurma.turma_nome} já tem ${daTurma.disciplina_nome} (${daTurma.professor_nome}) das ${intervalo(daTurma)}.`;
   }
@@ -44,7 +49,7 @@ async function verificarConflitos(escolaId, { id, turma_id, professor_id, dia_se
 
   const salaNorm = String(sala || '').trim().toLowerCase();
   if (salaNorm) {
-    const daSala = sobrepostas.find((h) => String(h.sala || '').trim().toLowerCase() === salaNorm);
+    const daSala = sobrepostas.find((h) => String(h.sala || '').trim().toLowerCase() === salaNorm && !mesmaAula(h));
     if (daSala) {
       return `A ${daSala.sala} já está ocupada pelo ${daSala.turma_nome} das ${intervalo(daSala)}.`;
     }
@@ -98,16 +103,26 @@ router.get('/', async (req, res, next) => {
 
     let aulas = [];
     let professoresTurma = [];
+    let turmasJuntas = []; // turmas juntas que incluem esta (ex.: "11º CR+EE" na grelha do 11º CR)
+    let componentes = [];  // numa turma junta: as turmas que a compõem
     if (turma) {
+      turmasJuntas = turmas.filter((t) => t.id !== turma.id && ehTurmaJunta(t.nome) && turmasCruzam(t.nome, turma.nome) && !ehTurmaJunta(turma.nome));
+      if (ehTurmaJunta(turma.nome)) {
+        const nomes = componentesTurma(turma.nome);
+        componentes = nomes.map((n) => turmas.find((t) => turmasCruzam(t.nome, n) && !ehTurmaJunta(t.nome)) || { id: null, nome: n });
+      }
       [aulas] = await pool.query(
-        `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome
+        `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, t.nome AS turma_nome
          FROM horarios h
          JOIN professores p ON p.id = h.professor_id
          JOIN disciplinas d ON d.id = h.disciplina_id
-         WHERE h.turma_id = ?
+         JOIN turmas t ON t.id = h.turma_id
+         WHERE h.turma_id IN (?)
          ORDER BY h.hora_inicio ASC`,
-        [turma.id]
+        [[turma.id, ...turmasJuntas.map((t) => t.id)]]
       );
+      // Aulas da turma junta mostradas aqui: só leitura (editam-se na grelha da turma junta)
+      aulas.forEach((a) => { if (a.turma_id !== turma.id) a.deTurmaJunta = true; });
 
       [professoresTurma] = await pool.query(
         `SELECT p.id, p.nome, p.foto,
@@ -161,6 +176,8 @@ router.get('/', async (req, res, next) => {
       slots: tempos,
       diasSemana: DIAS_SEMANA,
       professoresTurma,
+      turmasJuntas,
+      componentes,
       resumo: { totalAulas: aulas.length, blocosOcupados, totalBlocos },
       opcoes,
       success: req.query.success,

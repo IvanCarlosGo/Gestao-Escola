@@ -61,8 +61,10 @@
               <td class="schedule-time-cell"><%= slot.inicio %><br><span><%= slot.fim %></span></td>
               <% diasSemana.forEach(d => {
                    const ocupam = grelha[d.key][slot.inicio];
+                   // Várias aulas no bloco só são conflito se não forem a mesma aula (co-docência: mesma turma e disciplina)
+                   const conflito = ocupam.length > 1 && new Set(ocupam.map((a) => a.turma_id + '|' + a.disciplina_id)).size > 1;
               %>
-                <td class="editor-cell <%= ocupam.length > 1 ? 'has-conflict' : '' %>">
+                <td class="editor-cell <%= conflito ? 'has-conflict' : '' %>">
                   <% if (ocupam.length === 0 && !editavel) { %>
                     <div class="cell-empty-ro"></div>
                   <% } else if (ocupam.length === 0) { %>
@@ -71,12 +73,25 @@
                       <i class="fa-solid fa-plus"></i>
                     </button>
                   <% } else { %>
-                    <% if (ocupam.length > 1) { %>
+                    <% if (conflito) { %>
                       <span class="conflict-flag" title="<%= porProfessor ? 'O professor tem duas aulas no mesmo bloco' : 'Duas aulas da turma no mesmo bloco' %>">
                         <i class="fa-solid fa-triangle-exclamation"></i> Conflito
                       </span>
                     <% } %>
                     <% ocupam.forEach(a => { const c = cor(a); %>
+                      <% if (a.deTurmaJunta) { %>
+                        <%# Aula de uma turma junta (ex.: 11º CR+EE) vista na grelha de uma das turmas: edita-se na grelha da turma junta %>
+                        <a href="/horarios?turma_id=<%= a.turma_id %>" class="lesson lesson-junta <%= a.comecaAqui ? '' : 'lesson-cont' %>" title="Aula da turma junta <%= a.turma_nome %> (abrir para editar)"
+                           style="--lesson-bg: <%= c[0] %>; --lesson-border: <%= c[1] %>; --lesson-text: <%= c[2] %>;">
+                          <% if (a.comecaAqui) { %>
+                            <strong><%= a.disciplina_nome %></strong>
+                            <span><%= a.professor_nome %></span>
+                            <span class="lesson-junta-tag"><i class="fa-solid fa-link"></i> <%= a.turma_nome %></span>
+                          <% } else { %>
+                            <span class="lesson-cont-label"><i class="fa-solid fa-arrow-turn-up fa-rotate-90"></i> <%= a.disciplina_nome %> (cont.)</span>
+                          <% } %>
+                        </a>
+                        <% return; } %>
                       <<%- editavel ? 'button type="button"' : 'div' %> class="lesson <%= a.comecaAqui ? '' : 'lesson-cont' %> <%= editavel ? '' : 'lesson-ro' %>" <% if (editavel) { %>data-editar-aula='<%= dadosAula(a) %>'<% } %>
                               style="--lesson-bg: <%= c[0] %>; --lesson-border: <%= c[1] %>; --lesson-text: <%= c[2] %>;">
                         <% if (a.comecaAqui) { %>

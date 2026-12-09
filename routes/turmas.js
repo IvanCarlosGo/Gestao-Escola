@@ -26,7 +26,7 @@ function dadosDoForm(body) {
   if (!body.ano || !turmaEscolhida) {
     erro = personalizado ? 'Escreva o nome da turma.' : 'Escolha o ano e a turma.';
   } else if (personalizado && !NOME_TURMA_VALIDO.test(turmaEscolhida)) {
-    erro = 'O nome da turma só pode ter letras, números, espaços e hífens (até 20 caracteres).';
+    erro = 'O nome da turma só pode ter letras, números, espaços, hífens e "+" para turmas juntas (até 20 caracteres).';
   }
 
   return { ...body, turmaEscolhida, nome: erro ? '' : nomeTurma(body.ano, turmaEscolhida), erro };

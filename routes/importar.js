@@ -9,6 +9,41 @@ const { analisarHorarios, gravarHorarios } = require('../config/importacao/horar
 const { gerarModelo } = require('../config/importacao/modelos');
 const { lerGrelha } = require('../config/importacao/grelha');
 const { pool } = require('../config/db');
+const { validarTempos, temposDaEscola, letivos } = require('../config/horarioSlots');
+
+// Tempos letivos como texto comparável ("07:30-08:20 08:30-09:20 …")
+const assinaturaTempos = (tempos) => letivos(tempos).map((t) => `${t.inicio}-${t.fim}`).join(' ');
+
+// Informação da leitura de um horário em grelha (vai e volta na pré-visualização num campo escondido).
+// Só é mostrada (escapada na vista), mas mesmo assim é limitada e validada.
+function lerInfoLeitura(json) {
+  try {
+    const l = JSON.parse(String(json || ''));
+    const texto = (v) => String(v ?? '').slice(0, 300);
+    const validacao = validarTempos(Array.isArray(l.tempos) ? l.tempos.slice(0, 30) : []);
+    return {
+      avisos: (Array.isArray(l.avisos) ? l.avisos : []).slice(0, 50).map(texto),
+      professores: (Array.isArray(l.professores) ? l.professores : []).slice(0, 200).map((p) => ({
+        nome: texto(p && p.nome),
+        pagina: Number(p && p.pagina) || 1,
+        aulas: Number(p && p.aulas) || 0,
+        tempos: Number(p && p.tempos) || 0,
+        outras: (Array.isArray(p && p.outras) ? p.outras : []).slice(0, 30).map(texto)
+      })),
+      tempos: validacao.tempos || null
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Acrescenta à leitura a comparação entre os tempos do ficheiro e os da escola
+async function compararTempos(escolaId, leitura) {
+  if (!leitura || !leitura.tempos) return leitura;
+  const daEscola = await temposDaEscola(escolaId);
+  const diferentes = assinaturaTempos(leitura.tempos) !== assinaturaTempos(daEscola);
+  return { ...leitura, temposDiferentes: diferentes, temposEscola: letivos(daEscola) };
+}
 
 const TIPOS = {
   professores: { analisar: analisarProfessores, gravar: gravarProfessores, titulo: 'Professores', destino: '/professores' },
@@ -54,10 +89,12 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// MODELOS .xlsx (já com as disciplinas, turmas e professores da escola)
+// MODELOS .xlsx (já com as disciplinas, turmas e professores da escola).
+// "horarios" é o horário em grelha por professor; "horarios-lista" é o modelo antigo, uma linha por aula
+const MODELOS = ['professores', 'horarios', 'horarios-lista'];
 router.get('/modelo/:tipo', async (req, res, next) => {
   try {
-    if (!TIPOS[req.params.tipo]) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
+    if (!MODELOS.includes(req.params.tipo)) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
     const wb = await gerarModelo(req.escolaId, req.params.tipo, res.locals.escola.cor);
     const sigla = String(res.locals.escola.sigla || 'escola').replace(/[^\w-]+/g, '');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -92,7 +129,7 @@ router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
       if (grelha && grelha.erro) return await renderInicio(res.status(400), { error: grelha.erro });
       if (grelha) {
         const opcoes = opcoesDoPedido(req.body);
-        leitura = { avisos: grelha.avisos, professores: grelha.professores };
+        leitura = await compararTempos(req.escolaId, { avisos: grelha.avisos, professores: grelha.professores, tempos: grelha.tempos });
         return res.render('importar/previa', {
           pageTitle: `Pré-visualização · ${def.titulo}`,
           activePage: 'importar',
@@ -116,12 +153,22 @@ router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
       const linhas = sanitizarLinhas(tipo, req.body.dados);
       if (!linhas || !linhas.length) return await renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
       const opcoes = opcoesDoPedido(req.body);
+      let info = tipo === 'horarios' ? lerInfoLeitura(req.body.leitura) : null;
+      let temposAplicados = false;
+      // "Usar os tempos do ficheiro": grava-os como horário da escola (o mesmo que em Definições) e volta a analisar
+      if (info && info.tempos && req.body.aplicar_tempos === '1') {
+        await pool.query('UPDATE escolas SET tempos = ? WHERE id = ?', [JSON.stringify(info.tempos), req.escolaId]);
+        temposAplicados = true;
+      }
+      info = await compararTempos(req.escolaId, info);
       return res.render('importar/previa', {
         pageTitle: `Pré-visualização · ${def.titulo}`,
         activePage: 'importar',
         tipo,
         origem: String(req.body.origem || 'Ficheiro').slice(0, 200),
         opcoes,
+        leitura: info,
+        temposAplicados,
         analise: await def.analisar(req.escolaId, linhas, opcoes),
         dados: JSON.stringify(linhas)
       });
