@@ -8,3 +8,6 @@ backups/
 
 # Logótipos carregados pelo painel
 public/img/escolas/
+
+# Anexos das justificações e fotografias dos professores (carregados no site)
+uploads/

@@ -9,7 +9,7 @@ const { iniciais, avatarCor, MOTIVOS_FALTA, dataCurta, dataNumerica } = require(
 const { carregarUtilizador, exigirLogin, verificarPermissao, prepararUtilizadores } = require('./config/auth');
 const { migrar } = require('./config/migracoes');
 const { MARCA } = require('./config/marca');
-const { FALTAS_POR_DIA, diasDeFalta, equivalenciaDias } = require('./config/faltas');
+const { FALTAS_POR_DIA, diasDeFalta, equivalenciaDias, ORIGENS_FALTA, nomeOrigem } = require('./config/faltas');
 const { INICIO_TARDE } = require('./config/horarioSlots');
 
 const indexRoutes = require('./routes/index');
@@ -69,6 +69,8 @@ app.use((req, res, next) => {
   res.locals.faltasPorDia = FALTAS_POR_DIA;
   res.locals.diasDeFalta = diasDeFalta;
   res.locals.equivalenciaDias = equivalenciaDias;
+  res.locals.origensFalta = ORIGENS_FALTA;
+  res.locals.nomeOrigem = nomeOrigem;
   res.locals.inicioTarde = INICIO_TARDE;
   next();
 });

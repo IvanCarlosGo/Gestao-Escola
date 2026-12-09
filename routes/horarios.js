@@ -110,7 +110,7 @@ router.get('/', async (req, res, next) => {
       );
 
       [professoresTurma] = await pool.query(
-        `SELECT p.id, p.nome,
+        `SELECT p.id, p.nome, p.foto,
           (SELECT GROUP_CONCAT(d.nome ORDER BY d.nome SEPARATOR ', ')
              FROM professor_disciplinas pd JOIN disciplinas d ON d.id = pd.disciplina_id
              WHERE pd.professor_id = p.id) AS disciplinas,

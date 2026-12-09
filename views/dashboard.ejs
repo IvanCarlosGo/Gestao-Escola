@@ -90,7 +90,7 @@
                     <tr class="<%= a.tem_falta ? 'now-row-falta' : '' %>">
                       <td>
                         <a href="/professores/<%= a.professor_id %>" class="person-cell">
-                          <span class="avatar avatar-sm <%= avatarCor(a.professor_id) %>"><%= iniciais(a.professor_nome) %></span>
+                          <%- include('partials/avatar-professor', { id: a.professor_id, nome: a.professor_nome, foto: a.professor_foto, tamanho: 'sm' }) %>
                           <span class="cell-name"><%= a.professor_nome %></span>
                         </a>
                       </td>
@@ -160,10 +160,10 @@
               <div class="recent-list">
                 <% faltasRecentes.forEach(f => { %>
                   <a href="/professores/<%= f.professor_id %>" class="recent-item">
-                    <span class="avatar avatar-md <%= f.justificada ? 'blue' : 'rose' %>"><%= iniciais(f.professor_nome) %></span>
+                    <%- include('partials/avatar-professor', { id: f.professor_id, nome: f.professor_nome, foto: f.professor_foto, tamanho: 'md', cor: f.justificada ? 'blue' : 'rose' }) %>
                     <span class="recent-info">
                       <strong><%= f.professor_nome %></strong>
-                      <span><%= dataCurta(f.data_falta) %> <span class="dot">•</span> <%= f.motivo || (f.tipo === 'atraso' ? 'Atraso' : 'Falta') %></span>
+                      <span><%= dataCurta(f.data_falta) %> <span class="dot">•</span> <%= f.motivo || (f.lote ? nomeOrigem(f.origem) + ' · ' + f.tempos + ' tempos' : (f.tipo === 'atraso' ? 'Atraso' : 'Falta')) %></span>
                     </span>
                     <% if (f.justificada) { %>
                       <span class="badge badge-success">Justificada</span>

@@ -150,9 +150,11 @@ function idDoTokenApi(token) {
 
 // ---------- Permissões ----------
 
-// O que a Secretaria pode alterar: editar/justificar faltas e a própria palavra-passe.
+// O que a Secretaria pode alterar: adicionar faltas (aula, coordenação, convocatória), editar/justificar faltas
+// (com anexo) e a própria palavra-passe.
 // Tudo o resto que escreve dados (e os formulários /novo e /editar) é só para o Administrador.
 const PERMITIDO_SECRETARIA = [
+  { metodo: 'POST', caminho: /^\/faltas$/ },
   { metodo: 'GET', caminho: /^\/faltas\/\d+\/editar$/ },
   { metodo: 'PUT', caminho: /^\/faltas\/\d+$/ },
   { metodo: 'POST', caminho: /^\/faltas\/\d+\/justificar$/ },

@@ -11,6 +11,7 @@
       <%- include('../partials/topbar', { hidePageHeader: true }) %>
 
       <main class="content-body">
+        <% const deLote = !!falta.lote; %>
 
         <div class="form-card modal-like">
           <div class="modal-header">
@@ -18,10 +19,17 @@
             <a href="/faltas" class="modal-close" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></a>
           </div>
 
-          <form method="POST" action="/faltas/<%= falta.id %>?_method=PUT" class="modal-body">
+          <form method="POST" action="/faltas/<%= falta.id %>?_method=PUT" enctype="multipart/form-data" class="modal-body">
 
             <% if (error) { %>
               <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+            <% } %>
+
+            <% if (deLote) { %>
+              <div class="info-box">
+                <i class="fa-solid fa-circle-info"></i>
+                <span>Falta de <strong><%= nomeOrigem(falta.origem).toLowerCase() %></strong> · <%= falta.tempos %> tempos. As alterações aplicam-se a todos os tempos deste registo.</span>
+              </div>
             <% } %>
 
             <div class="form-group">
@@ -40,8 +48,9 @@
             </div>
 
             <div class="form-group">
-              <label>Motivo <span class="req">*</span></label>
-              <select name="motivo" required>
+              <label>Motivo</label>
+              <select name="motivo">
+                <option value="">—</option>
                 <% if (falta.motivo && !motivosFalta.includes(falta.motivo)) { %>
                   <option value="<%= falta.motivo %>" selected><%= falta.motivo %></option>
                 <% } %>
@@ -57,6 +66,22 @@
               <span class="char-counter" id="formObsCounter">0/500</span>
             </div>
 
+            <div class="form-group">
+              <label>Anexo da justificação <span class="hint">(PDF, JPG ou PNG, até 5 MB)</span></label>
+              <% if (falta.anexo) { %>
+                <div class="anexo-atual">
+                  <a href="/faltas/<%= falta.id %>/anexo" target="_blank" rel="noopener" class="anexo-link">
+                    <i class="fa-solid fa-paperclip"></i> <%= falta.anexo_nome || 'Ver anexo' %>
+                  </a>
+                  <label class="checkbox-row anexo-remover">
+                    <input type="checkbox" name="remover_anexo" value="1"> Remover
+                  </label>
+                </div>
+              <% } %>
+              <input type="file" name="anexo" accept="application/pdf,image/jpeg,image/png,image/webp">
+              <% if (falta.anexo) { %><span class="hint">Escolher um ficheiro novo substitui o atual.</span><% } %>
+            </div>
+
             <div class="radio-row">
               <label class="radio-option success">
                 <input type="radio" name="justificada" value="1" <%= falta.justificada && falta.justificada !== '0' ? 'checked' : '' %>>
@@ -68,6 +93,7 @@
               </label>
             </div>
 
+            <% if (!deLote) { %>
             <details class="more-details" <%= falta.hora_inicio || falta.substituto || falta.tipo === 'atraso' ? 'open' : '' %>>
               <summary>Mais detalhes (tipo, horário, substituto)</summary>
               <div class="form-grid">
@@ -92,6 +118,7 @@
                 </div>
               </div>
             </details>
+            <% } %>
 
             <div class="modal-actions">
               <a href="/faltas" class="btn btn-outline">Cancelar</a>

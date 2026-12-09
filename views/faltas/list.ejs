@@ -20,8 +20,11 @@
         <% } %>
 
         <div class="page-toolbar">
-          <div class="page-subtitle">Total: <%= faltas.length %> registo(s) · as faltas são registadas pela aplicação móvel</div>
-          <a href="/relatorios" class="btn btn-outline"><i class="fa-regular fa-file-pdf"></i> Gerar relatório</a>
+          <div class="page-subtitle">Total: <%= faltas.length %> registo(s) · <%= totalTempos %> tempo(s) · as faltas das aulas são registadas pela aplicação móvel</div>
+          <div class="toolbar-actions">
+            <a href="/relatorios" class="btn btn-outline"><i class="fa-regular fa-file-pdf"></i> Gerar relatório</a>
+            <a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Adicionar falta</a>
+          </div>
         </div>
 
         <form class="filters-bar" method="GET" action="/faltas">
@@ -36,6 +39,14 @@
             <option value="">Todos os tipos</option>
             <option value="falta" <%= filtros.tipo === 'falta' ? 'selected' : '' %>>Falta</option>
             <option value="atraso" <%= filtros.tipo === 'atraso' ? 'selected' : '' %>>Atraso</option>
+          </select>
+
+          <select name="origem">
+            <option value="">Todas as origens</option>
+            <option value="aula" <%= filtros.origem === 'aula' ? 'selected' : '' %>>Aulas</option>
+            <% Object.entries(origensFalta).forEach(([chave, o]) => { %>
+              <option value="<%= chave %>" <%= filtros.origem === chave ? 'selected' : '' %>><%= o.nome %></option>
+            <% }) %>
           </select>
 
           <select name="status">
@@ -79,7 +90,7 @@
                   <tr>
                     <td>
                       <a href="/professores/<%= f.professor_id %>" class="person-cell">
-                        <div class="avatar-sm"><%= f.professor_nome.charAt(0) %></div>
+                        <%- include('../partials/avatar-professor', { id: f.professor_id, nome: f.professor_nome, foto: f.professor_foto, tamanho: 'sm' }) %>
                         <div>
                           <div class="cell-name"><%= f.professor_nome %></div>
                           <div class="cell-muted" style="font-size:12px;"><%= f.disciplinas || '—' %></div>
@@ -91,11 +102,20 @@
                       <% if (f.hora_inicio) { %><%= f.hora_inicio.slice(0,5) %> - <%= f.hora_fim ? f.hora_fim.slice(0,5) : '' %><% } else { %>—<% } %>
                     </td>
                     <td>
-                      <span class="badge <%= f.tipo === 'falta' ? 'badge-neutral' : 'badge-warning' %>">
-                        <%= f.tipo === 'falta' ? 'Falta' : 'Atraso' %>
-                      </span>
+                      <% if (f.lote) { %>
+                        <span class="badge badge-info" title="<%= f.tempos %> tempos"><%= nomeOrigem(f.origem) %> · <%= f.tempos %>t</span>
+                      <% } else { %>
+                        <span class="badge <%= f.tipo === 'falta' ? 'badge-neutral' : 'badge-warning' %>">
+                          <%= f.tipo === 'falta' ? 'Falta' : 'Atraso' %>
+                        </span>
+                      <% } %>
                     </td>
-                    <td class="cell-muted"><%= f.motivo || '—' %></td>
+                    <td class="cell-muted">
+                      <%= f.motivo || '—' %>
+                      <% if (f.anexo) { %>
+                        <a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo: <%= f.anexo_nome || '' %>"><i class="fa-solid fa-paperclip"></i></a>
+                      <% } %>
+                    </td>
                     <td>
                       <form action="/faltas/<%= f.id %>/justificar" method="POST">
                         <button type="submit" class="badge <%= f.justificada ? 'badge-success' : 'badge-danger' %>" style="border:none; cursor:pointer;">
@@ -110,7 +130,7 @@
                           <i class="fa-solid fa-pen"></i>
                         </a>
                         <% if (ehAdmin) { %>
-                        <form action="/faltas/<%= f.id %>?_method=DELETE" method="POST" data-confirm="Eliminar esta falta?">
+                        <form action="/faltas/<%= f.id %>?_method=DELETE" method="POST" data-confirm="<%= f.lote ? `Eliminar esta falta de ${nomeOrigem(f.origem).toLowerCase()} (${f.tempos} tempos)?` : 'Eliminar esta falta?' %>">
                           <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar">
                             <i class="fa-solid fa-trash"></i>
                           </button>

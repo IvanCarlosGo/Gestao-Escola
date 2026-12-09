@@ -1,0 +1,4 @@
+<%#
+  Avatar de um professor: a fotografia, se houver; senão as iniciais.
+  Parâmetros: id, nome, foto (nome do ficheiro ou null), tamanho ('sm' | 'md' | 'lg'), cor (opcional)
+%><% const _tam = typeof tamanho !== 'undefined' && tamanho ? tamanho : 'sm'; %><% if (typeof foto !== 'undefined' && foto) { %><img class="avatar avatar-<%= _tam %> avatar-foto" src="/professores/<%= id %>/foto?v=<%= encodeURIComponent(foto) %>" alt="<%= nome %>" loading="lazy"><% } else { %><span class="avatar avatar-<%= _tam %> <%= typeof cor !== 'undefined' && cor ? cor : avatarCor(id) %>"><%= iniciais(nome) %></span><% } %>

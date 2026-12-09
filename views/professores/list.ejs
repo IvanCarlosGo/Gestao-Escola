@@ -55,7 +55,7 @@
                   <tr>
                     <td>
                       <a href="/professores/<%= p.id %>" class="person-cell">
-                        <span class="avatar avatar-sm <%= avatarCor(p.id) %>"><%= iniciais(p.nome) %></span>
+                        <%- include('../partials/avatar-professor', { id: p.id, nome: p.nome, foto: p.foto, tamanho: 'sm' }) %>
                         <span class="cell-name"><%= p.nome %></span>
                         <% if (!p.ativo) { %><span class="badge badge-muted">Inativo</span><% } %>
                       </a>

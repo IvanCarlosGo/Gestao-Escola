@@ -31,7 +31,7 @@
 
         <div class="card detail-card">
           <div class="profile-header">
-            <span class="avatar avatar-lg <%= avatarCor(professor.id) %>"><%= iniciais(professor.nome) %></span>
+            <%- include('../partials/avatar-professor', { id: professor.id, nome: professor.nome, foto: professor.foto, tamanho: 'lg' }) %>
             <div class="profile-info">
               <h2><%= professor.nome %></h2>
               <div class="subject"><%= disciplinas.length ? disciplinas.map(d => d.nome).join(', ') : 'Sem disciplina atribuída' %></div>
@@ -95,10 +95,10 @@
                     <tr><th>Data</th><th>Motivo</th><th>Estado</th></tr>
                   </thead>
                   <tbody>
-                    <% faltas.slice(0, 5).forEach(f => { %>
+                    <% faltasAgrupadas.slice(0, 5).forEach(f => { %>
                       <tr>
                         <td><%= dataNumerica(f.data_falta) %></td>
-                        <td><%= f.motivo || (f.tipo === 'atraso' ? 'Atraso' : 'Falta') %></td>
+                        <td><%= f.motivo || (f.lote ? nomeOrigem(f.origem) + ' · ' + f.tempos + ' tempos' : (f.tipo === 'atraso' ? 'Atraso' : 'Falta')) %></td>
                         <td>
                           <% if (f.justificada) { %>
                             <span class="badge badge-success">Justificada</span>
@@ -118,7 +118,10 @@
             <div class="card inner-card">
               <div class="card-header">
                 <h3>Histórico de faltas</h3>
-                <a href="/faltas?professor_id=<%= professor.id %>" class="link">Abrir em Registos <i class="fa-solid fa-arrow-right"></i></a>
+                <span class="toolbar-actions">
+                  <a href="/faltas/nova?professor_id=<%= professor.id %>" class="link"><i class="fa-solid fa-plus"></i> Adicionar falta</a>
+                  <a href="/faltas?professor_id=<%= professor.id %>" class="link">Abrir em Registos <i class="fa-solid fa-arrow-right"></i></a>
+                </span>
               </div>
               <% if (faltas.length === 0) { %>
                 <div class="empty-state">
@@ -139,18 +142,25 @@
                       </tr>
                     </thead>
                     <tbody>
-                      <% faltas.forEach(f => { %>
+                      <% faltasAgrupadas.forEach(f => { %>
                         <tr>
                           <td><%= dataNumerica(f.data_falta) %></td>
                           <td class="cell-muted">
                             <% if (f.hora_inicio) { %><%= f.hora_inicio.slice(0,5) %> - <%= f.hora_fim ? f.hora_fim.slice(0,5) : '' %><% } else { %>—<% } %>
                           </td>
                           <td>
-                            <span class="badge <%= f.tipo === 'falta' ? 'badge-neutral' : 'badge-warning' %>">
-                              <%= f.tipo === 'falta' ? 'Falta' : 'Atraso' %>
-                            </span>
+                            <% if (f.lote) { %>
+                              <span class="badge badge-info"><%= nomeOrigem(f.origem) %> · <%= f.tempos %>t</span>
+                            <% } else { %>
+                              <span class="badge <%= f.tipo === 'falta' ? 'badge-neutral' : 'badge-warning' %>">
+                                <%= f.tipo === 'falta' ? 'Falta' : 'Atraso' %>
+                              </span>
+                            <% } %>
                           </td>
-                          <td class="cell-muted"><%= f.motivo || '—' %></td>
+                          <td class="cell-muted">
+                            <%= f.motivo || '—' %>
+                            <% if (f.anexo) { %><a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo"><i class="fa-solid fa-paperclip"></i></a><% } %>
+                          </td>
                           <td>
                             <% if (f.justificada) { %>
                               <span class="badge badge-success">Justificada</span>

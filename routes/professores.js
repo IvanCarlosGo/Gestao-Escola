@@ -3,7 +3,22 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { DIAS_SEMANA, montarGrelha, temposDaEscola } = require('../config/horarioSlots');
 const { diasUteisMes } = require('../config/ui');
-const { percentagemAssiduidade } = require('../config/faltas');
+const { percentagemAssiduidade, agruparLotes } = require('../config/faltas');
+const { receberFicheiro, guardarFicheiro, apagarFicheiro, enviarFicheiro } = require('../config/ficheiros');
+
+const receberFoto = receberFicheiro('professores', 'foto');
+
+// Trata a fotografia enviada no formulário: { foto } com o novo valor da coluna, ou { erro }.
+// Uma foto nova substitui a anterior; "remover_foto" apaga-a; sem nada, fica a que estava.
+async function fotoDoPedido(req, fotoAtual) {
+  if (req.erroUpload) return { erro: req.erroUpload };
+  if (req.file) {
+    const guardado = await guardarFicheiro('professores', req.escolaId, req.file);
+    return guardado.erro ? { erro: guardado.erro } : { foto: guardado.nome };
+  }
+  if (req.body.remover_foto) return { foto: null };
+  return { foto: fotoAtual || null };
+}
 
 // Todas as consultas são da escola de quem tem sessão iniciada (req.escolaId)
 
@@ -133,7 +148,7 @@ router.get('/novo', async (req, res, next) => {
 });
 
 // CRIAR
-router.post('/', async (req, res, next) => {
+router.post('/', receberFoto, async (req, res, next) => {
   const { nome, email, telefone, data_admissao, ativo } = req.body;
   const disciplinaIds = toArray(req.body.disciplinas).map(Number);
   const turmaIds = toArray(req.body.turmas).map(Number);
@@ -142,12 +157,20 @@ router.post('/', async (req, res, next) => {
     if (!nome || disciplinaIds.length === 0) {
       return renderForm(req, res, req.body, selecionadas, 'Nome e pelo menos uma disciplina são obrigatórios.');
     }
+    const { foto, erro } = await fotoDoPedido(req, null);
+    if (erro) return renderForm(req, res, req.body, selecionadas, erro);
 
-    const [result] = await pool.query(
-      `INSERT INTO professores (escola_id, nome, email, telefone, data_admissao, ativo)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [req.escolaId, nome, email || null, telefone || null, data_admissao || null, ativo ? 1 : 0]
-    );
+    let result;
+    try {
+      [result] = await pool.query(
+        `INSERT INTO professores (escola_id, nome, email, telefone, foto, data_admissao, ativo)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [req.escolaId, nome, email || null, telefone || null, foto, data_admissao || null, ativo ? 1 : 0]
+      );
+    } catch (e) {
+      await apagarFicheiro('professores', foto); // não deixa a foto órfã (ex: email repetido)
+      throw e;
+    }
 
     await syncRelacoes(req.escolaId, result.insertId, disciplinaIds, turmaIds);
 
@@ -217,6 +240,7 @@ router.get('/:id', async (req, res, next) => {
       disciplinas,
       turmas,
       faltas,
+      faltasAgrupadas: agruparLotes(faltas),
       horarios,
       grelha,
       resumoHorario: { blocosOcupados, totalBlocos },
@@ -253,31 +277,51 @@ router.get('/:id/editar', async (req, res, next) => {
 });
 
 // ATUALIZAR
-router.put('/:id', async (req, res, next) => {
+router.put('/:id', receberFoto, async (req, res, next) => {
   const { nome, email, telefone, data_admissao, ativo } = req.body;
   const disciplinaIds = toArray(req.body.disciplinas).map(Number);
   const turmaIds = toArray(req.body.turmas).map(Number);
   const selecionadas = { disciplinas: disciplinaIds, turmas: turmaIds };
-  const professorForm = { ...req.body, id: req.params.id };
+  let professorForm = { ...req.body, id: req.params.id };
+  let fotoNova = null;
   try {
     const professor = await professorDaEscola(req.params.id, req.escolaId);
     if (!professor) return naoEncontrado(res);
+    professorForm = { ...professorForm, foto: professor.foto };
 
     if (!nome || disciplinaIds.length === 0) {
       return renderForm(req, res, professorForm, selecionadas, 'Nome e pelo menos uma disciplina são obrigatórios.');
     }
 
+    const { foto, erro } = await fotoDoPedido(req, professor.foto);
+    if (erro) return renderForm(req, res, professorForm, selecionadas, erro);
+    if (foto && foto !== professor.foto) fotoNova = foto;
+
     await pool.query(
-      `UPDATE professores SET nome = ?, email = ?, telefone = ?, data_admissao = ?, ativo = ?
+      `UPDATE professores SET nome = ?, email = ?, telefone = ?, foto = ?, data_admissao = ?, ativo = ?
        WHERE id = ? AND escola_id = ?`,
-      [nome, email || null, telefone || null, data_admissao || null, ativo ? 1 : 0, professor.id, req.escolaId]
+      [nome, email || null, telefone || null, foto, data_admissao || null, ativo ? 1 : 0, professor.id, req.escolaId]
     );
+    fotoNova = null; // já está gravada
+    if (professor.foto && professor.foto !== foto) await apagarFicheiro('professores', professor.foto);
 
     await syncRelacoes(req.escolaId, professor.id, disciplinaIds, turmaIds);
 
     res.redirect(`/professores/${professor.id}?success=Dados atualizados com sucesso.`);
   } catch (err) {
+    await apagarFicheiro('professores', fotoNova); // a foto nova não chegou a ficar gravada
     if (err.code === 'ER_DUP_ENTRY') return renderForm(req, res, professorForm, selecionadas, 'Já existe um professor com esse email.');
+    next(err);
+  }
+});
+
+// FOTOGRAFIA (só para quem tem sessão na mesma escola)
+router.get('/:id/foto', async (req, res, next) => {
+  try {
+    const [[professor]] = await pool.query('SELECT foto FROM professores WHERE id = ? AND escola_id = ?', [req.params.id, req.escolaId]);
+    if (!professor || !professor.foto) return res.status(404).end();
+    enviarFicheiro(res, 'professores', professor.foto);
+  } catch (err) {
     next(err);
   }
 });
@@ -285,7 +329,17 @@ router.put('/:id', async (req, res, next) => {
 // ELIMINAR
 router.delete('/:id', async (req, res, next) => {
   try {
-    await pool.query('DELETE FROM professores WHERE id = ? AND escola_id = ?', [req.params.id, req.escolaId]);
+    const professor = await professorDaEscola(req.params.id, req.escolaId);
+    if (!professor) return res.redirect('/professores');
+    const [anexos] = await pool.query(
+      'SELECT DISTINCT anexo FROM faltas WHERE professor_id = ? AND anexo IS NOT NULL', [professor.id]
+    );
+    await pool.query('DELETE FROM professores WHERE id = ? AND escola_id = ?', [professor.id, req.escolaId]);
+    await apagarFicheiro('professores', professor.foto);
+    for (const { anexo } of anexos) {
+      const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM faltas WHERE anexo = ?', [anexo]);
+      if (!n) await apagarFicheiro('anexos', anexo);
+    }
     res.redirect('/professores?success=Professor eliminado.');
   } catch (err) {
     next(err);

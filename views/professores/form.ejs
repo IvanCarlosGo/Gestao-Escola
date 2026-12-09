@@ -17,8 +17,21 @@
         <% } %>
 
         <div class="form-card">
-          <form method="POST" action="<%= professor.id ? '/professores/' + professor.id + '?_method=PUT' : '/professores' %>">
+          <form method="POST" action="<%= professor.id ? '/professores/' + professor.id + '?_method=PUT' : '/professores' %>" enctype="multipart/form-data">
             <div class="form-grid">
+              <div class="form-group full">
+                <label>Fotografia <span class="hint">(opcional · JPG, PNG ou WEBP, até 2 MB)</span></label>
+                <div class="foto-campo">
+                  <%- include('../partials/avatar-professor', { id: professor.id || 0, nome: professor.nome || '?', foto: professor.id ? professor.foto : null, tamanho: 'lg' }) %>
+                  <div class="foto-campo-opcoes">
+                    <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" id="fotoInput">
+                    <% if (professor.id && professor.foto) { %>
+                      <label class="checkbox-row"><input type="checkbox" name="remover_foto" value="1"> Remover fotografia</label>
+                    <% } %>
+                  </div>
+                </div>
+              </div>
+
               <div class="form-group full">
                 <label>Nome completo</label>
                 <input type="text" name="nome" value="<%= professor.nome || '' %>" placeholder="Ex: Ana Sofia Martins" required>

@@ -143,7 +143,7 @@ Resposta `201` com a falta criada:
 {
   "id": 42, "professor_id": 1, "professor_nome": "Ana Sofia Martins", "horario_id": 85,
   "data_falta": "2026-11-05", "hora_inicio": "08:15", "hora_fim": "09:00",
-  "tipo": "falta", "motivo": "Doença", "justificada": false, "observacoes": null,
+  "tipo": "falta", "origem": "aula", "motivo": "Doença", "justificada": false, "observacoes": null,
   "criado_em": "2026-11-05 08:32:10"
 }
 ```
@@ -155,6 +155,7 @@ Resposta `201` com a falta criada:
 Anula uma falta registada por engano (o "Desfazer" da aplicação). Responde `204` sem corpo.
 
 Só é possível anular faltas **dos últimos 7 dias** e **ainda não justificadas**; nos outros casos responde `409` com a explicação, e a falta gere-se no site da escola.
+As faltas de coordenação (2 tempos) e de convocatória (1 dia) são registadas pela secretaria no site (`origem`: `coordenacao` / `convocatoria`) e também não podem ser anuladas pela aplicação.
 
 ## Erros
 

@@ -45,6 +45,7 @@ const formatarFalta = (f) => ({
   hora_inicio: hhmm(f.hora_inicio),
   hora_fim: hhmm(f.hora_fim),
   tipo: f.tipo,
+  origem: f.origem || 'aula', // 'aula' | 'coordenacao' | 'convocatoria' (estas duas registadas pela secretaria)
   motivo: f.motivo,
   justificada: Boolean(f.justificada),
   observacoes: f.observacoes,
@@ -311,10 +312,11 @@ router.delete('/faltas/:id', async (req, res, next) => {
     if (!Number.isInteger(id) || id <= 0) return erro(res, 404, 'Falta não encontrada.');
 
     const [[falta]] = await pool.query(
-      `SELECT id, justificada, data_falta >= CURDATE() - INTERVAL 7 DAY AS recente
+      `SELECT id, justificada, origem, data_falta >= CURDATE() - INTERVAL 7 DAY AS recente
        FROM faltas WHERE id = ? AND escola_id = ?`, [id, req.escolaId]
     );
     if (!falta) return erro(res, 404, 'Falta não encontrada.');
+    if (falta.origem !== 'aula') return erro(res, 409, 'Esta falta foi registada pela secretaria; só pode ser alterada no site da escola.');
     if (falta.justificada) return erro(res, 409, 'Esta falta já foi justificada pela secretaria; só pode ser alterada no site da escola.');
     if (!falta.recente) return erro(res, 409, 'Só é possível anular faltas dos últimos 7 dias; as mais antigas gerem-se no site da escola.');
 

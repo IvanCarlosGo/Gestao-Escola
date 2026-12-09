@@ -119,6 +119,33 @@ async function aplicarMigracoes() {
     "ALTER TABLE utilizadores MODIFY perfil ENUM('admin','secretaria','continuo') NOT NULL DEFAULT 'secretaria'"
   );
 
+  // Faltas registadas pela secretaria fora das aulas: coordenação (2 tempos) e convocatória (1 dia).
+  // Cada tempo continua a ser uma linha; as linhas do mesmo registo partilham o mesmo "lote".
+  if (!(await colunaExiste('faltas', 'origem'))) {
+    await pool.query(
+      "ALTER TABLE faltas ADD COLUMN origem ENUM('aula','coordenacao','convocatoria') NOT NULL DEFAULT 'aula' AFTER tipo"
+    );
+    console.log('[migração] faltas: coluna origem adicionada');
+  }
+  if (!(await colunaExiste('faltas', 'lote'))) {
+    await pool.query('ALTER TABLE faltas ADD COLUMN lote CHAR(24) NULL AFTER origem, ADD INDEX idx_faltas_lote (lote)');
+    console.log('[migração] faltas: coluna lote adicionada');
+  }
+
+  // Anexo da justificação (ficheiro em uploads/anexos) e o nome original para o mostrar
+  if (!(await colunaExiste('faltas', 'anexo'))) {
+    await pool.query(
+      'ALTER TABLE faltas ADD COLUMN anexo VARCHAR(64) NULL AFTER observacoes, ADD COLUMN anexo_nome VARCHAR(255) NULL AFTER anexo'
+    );
+    console.log('[migração] faltas: colunas do anexo adicionadas');
+  }
+
+  // Fotografia do professor (ficheiro em uploads/professores)
+  if (!(await colunaExiste('professores', 'foto'))) {
+    await pool.query('ALTER TABLE professores ADD COLUMN foto VARCHAR(64) NULL AFTER telefone');
+    console.log('[migração] professores: coluna foto adicionada');
+  }
+
   // Contas do painel da plataforma (dono do projeto), separadas dos utilizadores das escolas
   await pool.query(`
     CREATE TABLE IF NOT EXISTS plataforma_admins (

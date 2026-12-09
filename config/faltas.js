@@ -25,4 +25,31 @@ function percentagemAssiduidade(faltas, diasPossiveis) {
   return Math.max(0, (1 - (Number(faltas) || 0) / FALTAS_POR_DIA / diasPossiveis) * 100);
 }
 
-module.exports = { FALTAS_POR_DIA, diasDeFalta, faltasRestantes, equivalenciaDias, percentagemAssiduidade };
+// Faltas que a secretaria regista fora das aulas: cada uma vale um número fixo de tempos (faltas)
+const ORIGENS_FALTA = {
+  coordenacao: { nome: 'Coordenação', tempos: 2, descricao: 'Falta à reunião de coordenação (2 tempos)' },
+  convocatoria: { nome: 'Convocatória', tempos: FALTAS_POR_DIA, descricao: `Falta a uma convocatória (1 dia = ${FALTAS_POR_DIA} tempos)` }
+};
+
+const nomeOrigem = (origem) => (ORIGENS_FALTA[origem] ? ORIGENS_FALTA[origem].nome : 'Aula');
+
+// Junta numa só linha os tempos do mesmo lote (coordenação/convocatória), com tempos = nº de faltas.
+// Mantém a ordem da lista recebida; as faltas das aulas ficam com tempos = 1.
+function agruparLotes(faltas) {
+  const porLote = new Map();
+  const resultado = [];
+  faltas.forEach((f) => {
+    if (!f.lote) { resultado.push({ ...f, tempos: 1 }); return; }
+    const existente = porLote.get(f.lote);
+    if (existente) { existente.tempos += 1; return; }
+    const linha = { ...f, tempos: 1 };
+    porLote.set(f.lote, linha);
+    resultado.push(linha);
+  });
+  return resultado;
+}
+
+module.exports = {
+  FALTAS_POR_DIA, diasDeFalta, faltasRestantes, equivalenciaDias, percentagemAssiduidade,
+  ORIGENS_FALTA, nomeOrigem, agruparLotes
+};

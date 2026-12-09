@@ -5,7 +5,7 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { temaDaCor, COR_PADRAO } = require('../config/cores');
 const { MARCA } = require('../config/marca');
-const { diasDeFalta, equivalenciaDias } = require('../config/faltas');
+const { diasDeFalta, equivalenciaDias, nomeOrigem } = require('../config/faltas');
 const { ordenarPorNome } = require('../config/ui');
 
 const PASTA_PUBLICA = path.join(__dirname, '..', 'public');
@@ -47,9 +47,12 @@ async function obterFaltasFiltradas(escolaId, query, { soFaltas = false } = {}) 
   return { faltas };
 }
 
+// Versão do relatório: provisório (pode ainda mudar: justificações pendentes) ou final (para arquivo/assinatura)
+const versaoRelatorio = (query) => (query.versao === 'final' ? 'final' : 'provisorio');
+
 function sufixoFicheiro(query) {
   const partes = [query.data_inicio, query.data_fim].filter(Boolean);
-  return partes.length ? `_${partes.join('_a_')}` : '';
+  return `_${versaoRelatorio(query)}${partes.length ? `_${partes.join('_a_')}` : ''}`;
 }
 
 router.get('/', async (req, res, next) => {
@@ -107,11 +110,12 @@ router.get('/exportar.csv', async (req, res, next) => {
 
     // O motivo (e as observações, que costumam descrevê-lo) não entram no relatório
     const linhas = [
-      ['Data', 'Professor', 'Tipo', 'Início', 'Fim', 'Estado', 'Substituto'],
+      ['Data', 'Professor', 'Tipo', 'Origem', 'Início', 'Fim', 'Estado', 'Substituto'],
       ...faltas.map((f) => [
         dataPt(f.data_falta),
         f.professor,
         f.tipo === 'atraso' ? 'Atraso' : 'Falta',
+        nomeOrigem(f.origem),
         f.hora_inicio ? f.hora_inicio.slice(0, 5) : '',
         f.hora_fim ? f.hora_fim.slice(0, 5) : '',
         f.justificada ? 'Justificada' : 'Não justificada',
@@ -173,9 +177,13 @@ router.get('/exportar.pdf', async (req, res, next) => {
       ? `${data_inicio ? dataPt(data_inicio) : 'Início'} a ${data_fim ? dataPt(data_fim) : 'hoje'}`
       : 'Todas as datas';
 
+    const FINAL = versaoRelatorio(req.query) === 'final';
+    const TITULO = FINAL ? 'Relatório Final de Faltas' : 'Relatório Provisório de Faltas';
+    const EMITIDO = dataPt(new Date().toLocaleDateString('sv-SE'));
+
     const NOME_ESCOLA = res.locals.escola.nome;
     const LOGO = ficheiroLogo(res.locals.escola.logo);
-    const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: 'Relatório de Faltas', Author: NOME_ESCOLA } });
+    const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: TITULO, Author: NOME_ESCOLA } });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="relatorio_faltas${sufixoFicheiro(req.query)}.pdf"`);
     doc.pipe(res);
@@ -194,13 +202,18 @@ router.get('/exportar.pdf', async (req, res, next) => {
     if (LOGO) {
       try { doc.image(LOGO, esq, 38, { fit: [44, 44] }); xTitulo = esq + 56; } catch (e) { /* logótipo ilegível: segue sem ele */ }
     }
-    doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(16).text('Relatório de Faltas', xTitulo, 42);
+    doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(16).text(TITULO, xTitulo, 42);
     doc.fillColor(CINZA).font('Helvetica').fontSize(10).text(NOME_ESCOLA, xTitulo, 62, { width: largura - (xTitulo - esq) - 150 });
     doc.fillColor(CLARO).font('Helvetica').fontSize(8.5).text('Período', esq, 46, { width: largura, align: 'right' });
     doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(10).text(periodo, esq, 60, { width: largura, align: 'right' });
     doc.moveTo(esq, 92).lineTo(esq + largura, 92).strokeColor(COR).lineWidth(1.2).stroke();
 
     doc.y = 108;
+    if (!FINAL) {
+      doc.fillColor('#b45309').font('Helvetica-Oblique').fontSize(8.5)
+        .text('Documento provisório: os dados podem ainda ser alterados (ex: justificações pendentes).', esq, 100, { width: largura });
+      doc.y = 120;
+    }
 
     // Tabela
     const colunas = [
@@ -250,14 +263,36 @@ router.get('/exportar.pdf', async (req, res, next) => {
       doc.y = y + altura;
     });
 
-    // Rodapé com numeração de páginas
+    // Relatório final: data de emissão e espaço para as assinaturas
+    if (FINAL) {
+      let y = doc.y + 30;
+      if (y + 90 > limiteInferior()) { doc.addPage(); y = doc.page.margins.top + 10; }
+      doc.fillColor(CINZA).font('Helvetica').fontSize(9).text(`Emitido em ${EMITIDO}`, esq, y, { width: largura });
+      const yAssinatura = y + 60;
+      const larguraAssinatura = 200;
+      [[esq, 'Os Serviços Administrativos'], [esq + largura - larguraAssinatura, 'O(A) Diretor(a)']].forEach(([x, rotulo]) => {
+        doc.moveTo(x, yAssinatura).lineTo(x + larguraAssinatura, yAssinatura).strokeColor(CINZA).lineWidth(0.6).stroke();
+        doc.fillColor(CINZA).font('Helvetica').fontSize(8.5)
+          .text(rotulo, x, yAssinatura + 5, { width: larguraAssinatura, align: 'center' });
+      });
+    }
+
+    // Rodapé com numeração de páginas (e marca de água no provisório)
     const paginas = doc.bufferedPageRange();
     for (let i = 0; i < paginas.count; i++) {
       doc.switchToPage(i);
+      if (!FINAL) {
+        const centroY = doc.page.height / 2;
+        doc.save();
+        doc.rotate(-35, { origin: [doc.page.width / 2, centroY] });
+        doc.fillColor('#dc2626').fillOpacity(0.07).font('Helvetica-Bold').fontSize(90)
+          .text('PROVISÓRIO', 0, centroY - 45, { width: doc.page.width, align: 'center', lineBreak: false });
+        doc.restore();
+      }
       const yRodape = doc.page.height - doc.page.margins.bottom - 12;
-      doc.fillColor(CLARO).font('Helvetica').fontSize(7.5)
-        .text(`${NOME_ESCOLA} · Gerado com ${MARCA.nome}`, esq, yRodape, { width: largura / 2, lineBreak: false })
-        .text(`Página ${i + 1} de ${paginas.count}`, esq + largura / 2, yRodape, { width: largura / 2, align: 'right', lineBreak: false });
+      doc.fillColor(CLARO).fillOpacity(1).font('Helvetica').fontSize(7.5)
+        .text(`${NOME_ESCOLA} · ${FINAL ? 'Final' : 'Provisório'} · emitido em ${EMITIDO} · ${MARCA.nome}`, esq, yRodape, { width: largura * 0.7, lineBreak: false })
+        .text(`Página ${i + 1} de ${paginas.count}`, esq + largura * 0.7, yRodape, { width: largura * 0.3, align: 'right', lineBreak: false });
     }
 
     doc.end();

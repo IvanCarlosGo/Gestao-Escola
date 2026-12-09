@@ -18,10 +18,10 @@ async function aulasAgora(escolaId, agora = new Date()) {
   if (diaKey) {
     [aulas] = await pool.query(
       `SELECT h.id AS horario_id, h.hora_inicio, h.hora_fim, h.sala,
-        p.id AS professor_id, p.nome AS professor_nome,
+        p.id AS professor_id, p.nome AS professor_nome, p.foto AS professor_foto,
         d.id AS disciplina_id, d.nome AS disciplina_nome,
         t.id AS turma_id, t.nome AS turma_nome,
-        EXISTS(SELECT 1 FROM faltas f WHERE f.professor_id = p.id AND f.data_falta = ?) AS tem_falta
+        EXISTS(SELECT 1 FROM faltas f WHERE f.professor_id = p.id AND f.data_falta = ? AND f.origem <> 'coordenacao') AS tem_falta
        FROM horarios h
        JOIN professores p ON p.id = h.professor_id AND p.ativo = 1
        JOIN disciplinas d ON d.id = h.disciplina_id

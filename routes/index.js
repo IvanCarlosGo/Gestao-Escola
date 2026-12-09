@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { diasUteisMes, ordenarPorNome } = require('../config/ui');
-const { percentagemAssiduidade } = require('../config/faltas');
+const { percentagemAssiduidade, agruparLotes } = require('../config/faltas');
 const { labelDia } = require('../config/horarioSlots');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
 
@@ -12,7 +12,7 @@ const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 // Usa os professores ativos reais (com a sua disciplina e turma) e inventa aulas a decorrer agora.
 async function aulasDemo(escolaId, agora) {
   const [profs] = await pool.query(
-    `SELECT p.id AS professor_id, p.nome AS professor_nome,
+    `SELECT p.id AS professor_id, p.nome AS professor_nome, p.foto AS professor_foto,
       (SELECT d.nome FROM professor_disciplinas pd JOIN disciplinas d ON d.id = pd.disciplina_id
          WHERE pd.professor_id = p.id ORDER BY d.nome LIMIT 1) AS disciplina_nome,
       (SELECT t.nome FROM professor_turmas pt JOIN turmas t ON t.id = pt.turma_id
@@ -53,15 +53,18 @@ router.get('/', async (req, res, next) => {
       [escolaId]
     );
 
-    const [faltasRecentes] = await pool.query(
-      `SELECT f.id, f.data_falta, f.motivo, f.tipo, f.justificada, p.id AS professor_id, p.nome AS professor_nome
+    const [ultimasFaltas] = await pool.query(
+      `SELECT f.id, f.data_falta, f.motivo, f.tipo, f.origem, f.lote, f.justificada,
+         p.id AS professor_id, p.nome AS professor_nome, p.foto AS professor_foto
        FROM faltas f
        JOIN professores p ON p.id = f.professor_id
        WHERE f.escola_id = ?
        ORDER BY f.data_falta DESC, f.id DESC
-       LIMIT 5`,
+       LIMIT 30`,
       [escolaId]
     );
+    // Os tempos de uma coordenação/convocatória contam como um só registo recente
+    const faltasRecentes = agruparLotes(ultimasFaltas).slice(0, 5);
 
     const [porMes] = await pool.query(
       `SELECT MONTH(data_falta) AS mes, COUNT(*) AS total

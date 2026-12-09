@@ -62,6 +62,21 @@
             </p>
 
             <form method="GET" action="/relatorios/exportar.pdf" class="export-form">
+              <div class="form-group">
+                <label>Tipo de relatório</label>
+                <div class="radio-row">
+                  <label class="radio-option">
+                    <input type="radio" name="versao" value="provisorio" checked>
+                    <span class="radio-mark"></span> Provisório
+                  </label>
+                  <label class="radio-option">
+                    <input type="radio" name="versao" value="final">
+                    <span class="radio-mark"></span> Final
+                  </label>
+                </div>
+                <span class="hint">Provisório: com marca de água, para conferência. Final: com data de emissão e espaço para assinaturas.</span>
+              </div>
+
               <div class="form-grid">
                 <div class="form-group">
                   <label>De</label>
