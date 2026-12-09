@@ -1,4 +1,5 @@
-// Seletor com pesquisa: transforma <select data-pesquisa> num campo onde se escreve parte do nome.
+// Seletor com pesquisa: transforma todos os <select> do site num campo onde se escreve parte do nome.
+// (data-pesquisa="texto" muda o texto de ajuda; data-sem-pesquisa deixa o <select> normal, ex: linhas copiadas por script)
 // - Ignora acentos e maiúsculas; várias palavras filtram em conjunto ("ana mart" encontra "Ana Sofia Martins").
 // - Teclado: ↑/↓ para escolher, Enter para confirmar, Esc para cancelar.
 // - O <select> original continua no formulário (escondido) e recebe o valor e o evento "change",
@@ -33,8 +34,9 @@
     entrada.setAttribute('aria-expanded', 'false');
     if (select.id) {
       // O <label for="..."> passa a apontar para o campo de pesquisa
+      entrada.id = `${select.id}Pesquisa`;
       const label = document.querySelector(`label[for="${CSS.escape(select.id)}"]`);
-      if (label) { entrada.id = `${select.id}Pesquisa`; label.htmlFor = entrada.id; }
+      if (label) label.htmlFor = entrada.id;
     }
     caixa.insertBefore(entrada, select);
 
@@ -178,6 +180,16 @@
     entrada.addEventListener('input', () => entrada.setCustomValidity(''));
     select.addEventListener('change', () => entrada.setCustomValidity(''));
     select.addEventListener('change', () => { if (lista.hidden) mostrarEscolha(); });
+    // Valor mudado por outro script (select.value = …, sem evento "change"): atualizar o campo visível
+    const proto = HTMLSelectElement.prototype;
+    ['value', 'selectedIndex'].forEach((prop) => {
+      const d = Object.getOwnPropertyDescriptor(proto, prop);
+      Object.defineProperty(select, prop, {
+        configurable: true,
+        get() { return d.get.call(this); },
+        set(v) { d.set.call(this, v); if (lista.hidden) mostrarEscolha(); }
+      });
+    });
     // Opções ou estado alterados por outro script (ex: editor de horários)
     new MutationObserver(() => {
       if (lista.hidden) mostrarEscolha(); else desenhar(entrada.value);
@@ -188,6 +200,6 @@
     mostrarEscolha();
   }
 
-  document.querySelectorAll('select[data-pesquisa]').forEach(ativar);
+  document.querySelectorAll('select:not([multiple]):not([size]):not([data-sem-pesquisa])').forEach(ativar);
   window.ativarPesquisaSelect = ativar;
 })();

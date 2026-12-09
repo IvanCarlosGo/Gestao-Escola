@@ -116,7 +116,7 @@
                       <td><input type="time" name="inicio" value="<%= t.inicio %>" step="300" required <%= ehAdmin ? '' : 'disabled' %>></td>
                       <td><input type="time" name="fim" value="<%= t.fim %>" step="300" required <%= ehAdmin ? '' : 'disabled' %>></td>
                       <td>
-                        <select name="tipo" <%= ehAdmin ? '' : 'disabled' %>>
+                        <select name="tipo" data-sem-pesquisa <%= ehAdmin ? '' : 'disabled' %>>
                           <option value="aula" <%= t.intervalo ? '' : 'selected' %>>Aula</option>
                           <option value="intervalo" <%= t.intervalo ? 'selected' : '' %>>Intervalo</option>
                         </select>

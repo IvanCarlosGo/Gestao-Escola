@@ -46,7 +46,7 @@
               <select name="turma_id" id="pickerTurma">
                 <% turmas.filter(t => t.ano === turma.ano).forEach(t => { %>
                   <option value="<%= t.id %>" <%= t.id === turma.id ? 'selected' : '' %>>
-                    <%= t.ano === 'outras' ? t.nome : 'Turma ' + t.letra %> (<%= t.total_aulas %> aulas)
+                    <%= t.ano === 'outras' ? t.nome : t.letra %> (<%= t.total_aulas %> aulas)
                   </option>
                 <% }) %>
               </select>
@@ -67,7 +67,7 @@
                 doAno.forEach((t) => {
                   const o = document.createElement('option');
                   o.value = t.id;
-                  o.textContent = `${t.ano === 'outras' ? t.nome : 'Turma ' + t.letra} (${t.aulas} aulas)`;
+                  o.textContent = `${t.ano === 'outras' ? t.nome : t.letra} (${t.aulas} aulas)`;
                   selTurma.appendChild(o);
                 });
                 if (doAno.length) form.submit();

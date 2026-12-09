@@ -52,7 +52,7 @@
                 <select name="letra" id="turmaLetra" required>
                   <option value="">Selecione a turma</option>
                   <% letras.forEach(l => { %>
-                    <option value="<%= l %>" <%= String(partes.letra) === l ? 'selected' : '' %>>Turma <%= l %></option>
+                    <option value="<%= l %>" <%= String(partes.letra) === l ? 'selected' : '' %>><%= l %></option>
                   <% }) %>
                   <option value="outro" <%= nomeProprio ? 'selected' : '' %>>Outro nome…</option>
                 </select>
