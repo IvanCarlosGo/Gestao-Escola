@@ -21,12 +21,19 @@
             <div class="form-grid">
               <div class="form-group full">
                 <label>Fotografia <span class="hint">(opcional · JPG, PNG ou WEBP, até 2 MB)</span></label>
+                <% const fotoAtual = professor.id && professor.foto ? '/professores/' + professor.id + '/foto?v=' + encodeURIComponent(professor.foto) : ''; %>
                 <div class="foto-campo">
-                  <%- include('../partials/avatar-professor', { id: professor.id || 0, nome: professor.nome || '?', foto: professor.id ? professor.foto : null, tamanho: 'lg' }) %>
+                  <%# Pré-visualização: mostra logo a foto escolhida, antes de guardar %>
+                  <div class="foto-previa" id="fotoPrevia" data-original="<%= fotoAtual %>">
+                    <img id="fotoPreviaImg" <% if (fotoAtual) { %>src="<%= fotoAtual %>"<% } else { %>hidden<% } %> alt="Pré-visualização da fotografia">
+                    <span class="foto-previa-iniciais <%= avatarCor(professor.id || professor.nome || '') %>" id="fotoPreviaIniciais" <%= fotoAtual ? 'hidden' : '' %>><%= professor.nome ? iniciais(professor.nome) : '' %><% if (!professor.nome) { %><i class="fa-solid fa-user"></i><% } %></span>
+                  </div>
                   <div class="foto-campo-opcoes">
                     <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" id="fotoInput">
-                    <% if (professor.id && professor.foto) { %>
-                      <label class="checkbox-row"><input type="checkbox" name="remover_foto" value="1"> Remover fotografia</label>
+                    <span class="foto-estado" id="fotoEstado" aria-live="polite"></span>
+                    <button type="button" class="btn btn-outline btn-sm" id="fotoAnular" hidden><i class="fa-solid fa-rotate-left"></i> Anular escolha</button>
+                    <% if (fotoAtual) { %>
+                      <label class="checkbox-row"><input type="checkbox" name="remover_foto" value="1" id="fotoRemover"> Remover fotografia</label>
                     <% } %>
                   </div>
                 </div>
@@ -95,6 +102,73 @@
       </main>
     </div>
   </div>
+  <script>
+    // Pré-visualização da fotografia: aparece logo ao escolher o ficheiro (ainda não está guardada)
+    (() => {
+      const input = document.getElementById('fotoInput');
+      if (!input) return;
+      const img = document.getElementById('fotoPreviaImg');
+      const iniciais = document.getElementById('fotoPreviaIniciais');
+      const estado = document.getElementById('fotoEstado');
+      const anular = document.getElementById('fotoAnular');
+      const remover = document.getElementById('fotoRemover');
+      const nome = document.querySelector('input[name="nome"]');
+      const original = document.getElementById('fotoPrevia').dataset.original;
+      const MAX = 2 * 1024 * 1024;
+      const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+      let urlTemporario = null;
+
+      const mostrar = (src) => {
+        img.hidden = !src;
+        iniciais.hidden = Boolean(src);
+        if (src) img.src = src;
+      };
+      const aviso = (texto, erro) => {
+        estado.textContent = texto;
+        estado.classList.toggle('erro', Boolean(erro));
+      };
+      const limparTemporario = () => { if (urlTemporario) URL.revokeObjectURL(urlTemporario); urlTemporario = null; };
+
+      function repor() {
+        limparTemporario();
+        input.value = '';
+        anular.hidden = true;
+        mostrar(remover && remover.checked ? '' : original);
+      }
+
+      input.addEventListener('change', () => {
+        const f = input.files[0];
+        if (!f) { repor(); aviso(''); return; }
+        if (!TIPOS.includes(f.type)) { repor(); aviso('Formato não suportado: use JPG, PNG ou WEBP.', true); return; }
+        if (f.size > MAX) { repor(); aviso('A fotografia tem mais de 2 MB.', true); return; }
+        limparTemporario();
+        urlTemporario = URL.createObjectURL(f);
+        mostrar(urlTemporario);
+        if (remover) remover.checked = false;
+        anular.hidden = false;
+        aviso('Pré-visualização: a fotografia é guardada ao clicar em Guardar.');
+      });
+
+      anular.addEventListener('click', () => { repor(); aviso(''); });
+
+      if (remover) {
+        remover.addEventListener('change', () => {
+          if (remover.checked) { limparTemporario(); input.value = ''; anular.hidden = true; mostrar(''); aviso('A fotografia é removida ao clicar em Guardar.'); }
+          else { mostrar(original); aviso(''); }
+        });
+      }
+
+      // As iniciais acompanham o nome escrito (quando não há fotografia)
+      if (nome) {
+        nome.addEventListener('input', () => {
+          const partes = nome.value.trim().split(/\s+/).filter(Boolean);
+          const txt = !partes.length ? '' : partes.length === 1 ? partes[0].slice(0, 2) : partes[0][0] + partes[partes.length - 1][0];
+          if (txt) iniciais.textContent = txt.toUpperCase();
+          else iniciais.innerHTML = '<i class="fa-solid fa-user"></i>';
+        });
+      }
+    })();
+  </script>
   <%- include('../partials/scripts') %>
 </body>
 </html>

@@ -31,7 +31,20 @@
 
         <div class="card detail-card">
           <div class="profile-header">
-            <%- include('../partials/avatar-professor', { id: professor.id, nome: professor.nome, foto: professor.foto, tamanho: 'lg' }) %>
+            <% if (professor.foto) { %>
+              <% const urlFoto = '/professores/' + professor.id + '/foto?v=' + encodeURIComponent(professor.foto); %>
+              <button type="button" class="perfil-foto" data-ampliar-foto title="Ver a fotografia em tamanho maior">
+                <img src="<%= urlFoto %>" alt="Fotografia de <%= professor.nome %>">
+                <span class="perfil-foto-lupa"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
+              </button>
+              <dialog class="foto-ampliada" id="fotoAmpliada" aria-label="Fotografia de <%= professor.nome %>">
+                <img src="<%= urlFoto %>" alt="Fotografia de <%= professor.nome %>">
+                <div class="foto-ampliada-legenda"><%= professor.nome %></div>
+                <button type="button" class="foto-ampliada-fechar" data-fechar-foto aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+              </dialog>
+            <% } else { %>
+              <%- include('../partials/avatar-professor', { id: professor.id, nome: professor.nome, foto: null, tamanho: 'lg' }) %>
+            <% } %>
             <div class="profile-info">
               <h2><%= professor.nome %></h2>
               <div class="subject"><%= disciplinas.length ? disciplinas.map(d => d.nome).join(', ') : 'Sem disciplina atribuída' %></div>
@@ -250,6 +263,17 @@
       </main>
     </div>
   </div>
+  <script>
+    // Fotografia do professor em tamanho maior (fecha com o X, com Esc ou ao clicar fora)
+    (() => {
+      const dialogo = document.getElementById('fotoAmpliada');
+      const abrir = document.querySelector('[data-ampliar-foto]');
+      if (!dialogo || !abrir) return;
+      abrir.addEventListener('click', () => dialogo.showModal());
+      dialogo.querySelector('[data-fechar-foto]').addEventListener('click', () => dialogo.close());
+      dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
+    })();
+  </script>
   <%- include('../partials/scripts') %>
 </body>
 </html>

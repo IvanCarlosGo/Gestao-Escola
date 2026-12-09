@@ -2148,3 +2148,60 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .pesquisa-select-aviso { padding: 8px 10px; font-size: 12.5px; color: var(--color-text-muted); font-style: italic; }
 /* Dentro de um modal com scroll, a lista abre no fluxo (não fica cortada pela caixa do modal) */
 .modal .pesquisa-select-lista { position: static; margin-top: 4px; max-height: 220px; }
+
+/* ---------- Perfil do professor: fotografia grande (para reconhecer o professor) ---------- */
+.profile-header:has(.perfil-foto) { align-items: flex-start; }
+.perfil-foto {
+  position: relative; flex-shrink: 0;
+  width: 132px; height: 164px; padding: 0;
+  border: 1px solid var(--color-border); border-radius: 14px; overflow: hidden;
+  background: #f1f3f7; cursor: zoom-in;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+.perfil-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.perfil-foto-lupa {
+  position: absolute; right: 8px; bottom: 8px;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(17, 24, 39, 0.6); color: #fff; font-size: 12px;
+  opacity: 0; transition: opacity 0.15s ease;
+}
+.perfil-foto:hover .perfil-foto-lupa, .perfil-foto:focus-visible .perfil-foto-lupa { opacity: 1; }
+
+.foto-ampliada {
+  border: none; border-radius: 16px; padding: 0; overflow: hidden;
+  max-width: min(92vw, 560px); background: #111827;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.foto-ampliada::backdrop { background: rgba(15, 23, 42, 0.7); }
+.foto-ampliada img { display: block; width: 100%; max-height: 80vh; object-fit: contain; }
+.foto-ampliada-legenda { padding: 12px 16px; color: #fff; font-weight: 600; font-size: 14px; }
+.foto-ampliada-fechar {
+  position: absolute; top: 10px; right: 10px;
+  width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(17, 24, 39, 0.65); color: #fff; font-size: 15px;
+}
+@media (max-width: 640px) {
+  .perfil-foto { width: 104px; height: 130px; }
+}
+
+/* Formulário do professor: pré-visualização da fotografia (mesmo formato do perfil) */
+.foto-previa {
+  width: 96px; height: 120px; flex-shrink: 0; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: 12px; background: #f1f3f7;
+  display: flex; align-items: center; justify-content: center;
+}
+.foto-previa img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-previa-iniciais {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 600; color: #fff; background: #9ca3af;
+}
+.foto-previa-iniciais.blue { background: #4f7cf7; }
+.foto-previa-iniciais.indigo { background: #6366f1; }
+.foto-previa-iniciais.purple { background: #8b5cf6; }
+.foto-previa-iniciais.rose { background: #ec4899; }
+.foto-previa-iniciais.teal { background: #14b8a6; }
+.foto-previa-iniciais.amber { background: #f59e0b; }
+.foto-estado { font-size: 12px; color: var(--color-text-muted); }
+.foto-estado.erro { color: var(--color-danger); }
+.foto-campo-opcoes .btn { align-self: flex-start; }
