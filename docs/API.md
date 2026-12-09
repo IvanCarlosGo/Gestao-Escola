@@ -60,6 +60,7 @@ Professores com aula a decorrer neste momento, segundo o horário. É o ecrã pr
   "dia_semana": "quinta",
   "dia_semana_nome": "Quinta-feira",
   "proxima_aula": null,
+  "blocos": ["Bloco 1", "Bloco 2"],
   "aulas": [
     {
       "horario_id": 85,
@@ -69,7 +70,8 @@ Professores com aula a decorrer neste momento, segundo o horário. É o ecrã pr
       "disciplina_nome": "Matemática",
       "turma_id": 1,
       "turma_nome": "10ºA",
-      "sala": "Sala 20",
+      "sala": "S3B1",
+      "bloco": "Bloco 1",
       "hora_inicio": "08:15",
       "hora_fim": "09:00",
       "minutos_restantes": 28,
@@ -81,13 +83,15 @@ Professores com aula a decorrer neste momento, segundo o horário. É o ecrã pr
 
 Quando não há aulas, `aulas` vem vazio e `proxima_aula` indica a hora da próxima aula do dia (ou `null`).
 
+**Salas e blocos:** a sala `S3B1` é a sala 3 do bloco 1; `bloco` vem `"Bloco 1"`, ou `null` em salas sem bloco (ex: `S19`). `blocos` lista os blocos com aulas agora (para o filtro). Filtro opcional `?bloco=Bloco 1` (ou `?bloco=1`); `?bloco=sem` dá as aulas sem bloco.
+
 ### `GET /api/professores`
 
 Professores ativos: `[{ "id": 1, "nome": "Ana Sofia Martins", "disciplinas": ["Matemática"] }]`
 
 ### `GET /api/horarios`
 
-Aulas do horário semanal. Filtros opcionais: `professor_id`, `turma_id`, `dia_semana` (`segunda`, `terca`, `quarta`, `quinta`, `sexta`).
+Aulas do horário semanal. Filtros opcionais: `professor_id`, `turma_id`, `dia_semana` (`segunda`, `terca`, `quarta`, `quinta`, `sexta`) e `bloco` (como em `/api/aulas-agora`). Cada aula traz `sala` e `bloco`.
 
 ### `GET /api/tempos`
 

@@ -56,9 +56,17 @@
             <h3>
               <span class="live-dot" aria-hidden="true"></span>
               Professores com aula agora
-              <span class="now-count"><%= aulasAgora.length %></span>
+              <span class="now-count" id="nowCount"><%= aulasAgora.length %></span>
             </h3>
             <div class="now-actions">
+              <% if (blocos.length) { %>
+                <%# Filtro por bloco (S3B1 = sala 3 do bloco 1); a escolha fica guardada neste computador %>
+                <select id="filtroBloco" class="now-bloco" data-pesquisa="Filtrar por bloco…" aria-label="Filtrar por bloco">
+                  <option value="">Todos os blocos</option>
+                  <% blocos.forEach((b) => { %><option value="<%= b %>"><%= b %></option><% }) %>
+                  <% if (haSemBloco) { %><option value="sem">Sem bloco</option><% } %>
+                </select>
+              <% } %>
               <span class="now-time"><i class="fa-regular fa-clock"></i> <%= momentoAtual %></span>
               <a href="/horarios" class="link">Ver horários <i class="fa-solid fa-arrow-right"></i></a>
             </div>
@@ -87,7 +95,7 @@
                 </thead>
                 <tbody>
                   <% aulasAgora.forEach(a => { %>
-                    <tr class="<%= a.tem_falta ? 'now-row-falta' : '' %>">
+                    <tr class="<%= a.tem_falta ? 'now-row-falta' : '' %>" data-bloco="<%= a.bloco || 'sem' %>">
                       <td>
                         <a href="/professores/<%= a.professor_id %>" class="person-cell">
                           <%- include('partials/avatar-professor', { id: a.professor_id, nome: a.professor_nome, foto: a.professor_foto, tamanho: 'sm' }) %>
@@ -115,6 +123,10 @@
                   <% }) %>
                 </tbody>
               </table>
+              <div class="now-empty" id="nowVazioBloco" hidden>
+                <i class="fa-regular fa-building"></i>
+                <span>Nenhum professor tem aula neste bloco neste momento.</span>
+              </div>
             </div>
           <% } %>
         </div>
@@ -218,5 +230,34 @@
     });
   </script>
   <%- include('partials/scripts') %>
+  <script>
+    // Filtro por bloco dos "Professores com aula agora" (guardado neste computador)
+    (function () {
+      const filtro = document.getElementById('filtroBloco');
+      if (!filtro) return;
+      const linhas = [...document.querySelectorAll('.now-table tbody tr')];
+      const contador = document.getElementById('nowCount');
+      const vazio = document.getElementById('nowVazioBloco');
+      const tabela = document.querySelector('.now-table');
+      function aplicar() {
+        let visiveis = 0;
+        linhas.forEach((tr) => {
+          const mostrar = !filtro.value || tr.dataset.bloco === filtro.value;
+          tr.hidden = !mostrar;
+          if (mostrar) visiveis++;
+        });
+        contador.textContent = visiveis;
+        vazio.hidden = visiveis > 0;
+        tabela.hidden = visiveis === 0;
+      }
+      const guardado = localStorage.getItem('assiduo.blocoDashboard');
+      if (guardado && [...filtro.options].some((o) => o.value === guardado)) filtro.value = guardado;
+      filtro.addEventListener('change', () => {
+        localStorage.setItem('assiduo.blocoDashboard', filtro.value);
+        aplicar();
+      });
+      aplicar();
+    })();
+  </script>
 </body>
 </html>

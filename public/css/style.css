@@ -2231,3 +2231,7 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .lesson-junta-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; opacity: 0.85; }
 .turmas-juntas-info { margin-bottom: 14px; }
 .turmas-juntas-info a { font-weight: 600; text-decoration: underline; }
+
+/* Dashboard: filtro por bloco das aulas a decorrer */
+.now-actions .pesquisa-select { min-width: 170px; }
+.now-actions .pesquisa-select-entrada { padding-top: 6px; padding-bottom: 6px; font-size: 13px; }

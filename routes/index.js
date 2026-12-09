@@ -5,6 +5,7 @@ const { diasUteisMes, ordenarPorNome } = require('../config/ui');
 const { percentagemAssiduidade, agruparLotes } = require('../config/faltas');
 const { labelDia } = require('../config/horarioSlots');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
+const { blocoDaSala, blocosDasAulas } = require('../config/salas');
 
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -32,7 +33,7 @@ async function aulasDemo(escolaId, agora) {
       ...p,
       disciplina_nome: p.disciplina_nome || 'Matemática',
       turma_nome: p.turma_nome || '10ºA',
-      sala: `Sala ${String(3 + i * 2).padStart(2, '0')}`,
+      sala: `S${3 + i * 2}B${(i % 3) + 1}`, // sala 3+2i do bloco 1, 2 ou 3
       hora_inicio: hhmm(inicio),
       hora_fim: hhmm(Math.min(Math.max(inicio + duracao, agoraMin + 1), 23 * 60 + 59)),
       tem_falta: i === 2 || i === 5 ? 1 : 0
@@ -100,6 +101,8 @@ router.get('/', async (req, res, next) => {
     }
 
     calcularProgresso(aulas, agora);
+    // Bloco de cada sala ("S3B1" -> "Bloco 1"), para o filtro por bloco
+    aulas.forEach((a) => { a.bloco = blocoDaSala(a.sala); });
 
     // Nomes dos professores sempre por ordem alfabética
     ordenarPorNome(aulas, 'professor_nome');
@@ -112,6 +115,8 @@ router.get('/', async (req, res, next) => {
       faltasRecentes,
       faltasPorMes,
       aulasAgora: aulas,
+      blocos: blocosDasAulas(aulas),
+      haSemBloco: aulas.some((a) => !a.bloco),
       proximaAula,
       momentoAtual: diaAtualKey || demo
         ? `${labelDia(diaAtualKey || 'segunda')}, ${horaAtual.slice(0, 5)}`

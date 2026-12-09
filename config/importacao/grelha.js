@@ -5,6 +5,8 @@
 // Converte a grelha nas mesmas linhas da importação em lista { turma, dia, inicio, fim, disciplina, professor, sala }.
 const ExcelJS = require('exceljs');
 const { chave, limpo } = require('./comum');
+const { ehSala, normalizarSala } = require('../salas');
+const { partesTurma, nomeTurma } = require('../ui');
 
 const DIAS = { 2: 'segunda', 3: 'terca', 4: 'quarta', 5: 'quinta', 6: 'sexta' };
 const NOMES_DIA = { segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta' };
@@ -34,13 +36,74 @@ function horasDoRotulo(texto) {
   return fim > inicio ? { inicio, fim } : null;
 }
 
-// "11º ASBD1 - IR/MMSI - S19" -> { turma: "11º ASBD1", disciplina: "IR/MMSI", sala: "S19" }; outra coisa -> null
+// Separador entre turma, disciplina e sala: um hífen com espaço de pelo menos um dos lados
+// ("A - B", "A -B", "A- B"); "Físico-Química" (sem espaços) não é cortado
+const SEPARADOR = /\s+[-–—]\s*|\s*[-–—]\s+/;
+
+// "11º ASBD1 - IR/MMSI - S19" -> { turma: "11º ASBD1", disciplina: "IR/MMSI", sala: "S19" }
+// "11º ASBD1 -TIC - S19"      -> { turma: "11º ASBD1", disciplina: "TIC", sala: "S19" }
+// "12º ASBD1 - S1B1"          -> { turma: "12º ASBD1", disciplina: "", sala: "S1B1" } (disciplina deduzida do cabeçalho)
+// A sala reconhece-se pela forma (S19, S3B1, Sala 3), em qualquer posição depois da turma. Outra coisa -> null
 function aulaDaCelula(texto) {
-  const t = limpo(texto).replace(/\s*[–—]\s*/g, ' - ');
-  const partes = t.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+  const partes = limpo(texto).split(SEPARADOR).map((p) => p.trim()).filter(Boolean);
   if (partes.length < 2 || partes.length > 3) return null;
   if (!/^\d{1,2}\s*(?:º|°|ª|o|\.º)?\s*\S+/i.test(partes[0])) return null; // a turma começa pelo ano
-  return { turma: partes[0], disciplina: partes[1], sala: partes[2] || '' };
+  const [turma, ...resto] = partes;
+  const salas = resto.filter(ehSala);
+  const outras = resto.filter((p) => !ehSala(p));
+  if (salas.length > 1 || outras.length > 1) return null;
+  return { turma, disciplina: outras[0] || '', sala: salas.length ? normalizarSala(salas[0]) : '' };
+}
+
+// Tabela "Disciplinas | Nível | Turmas | (horas)" do cabeçalho de um horário:
+//   "Desenvolvimento Aplicativo Web | 12º | ASBD1,ASBD2,ASBD3 | DAW - 150h"
+// -> [{ disciplina: "DAW", nome: "Desenvolvimento Aplicativo Web", turmas: ["12º ASBD1", "12º ASBD2", "12º ASBD3"] }]
+// A sigla vem da coluna das horas ("GR - 60h;Pro - 60h" -> "GR/Pro"); sem ela usa-se o nome.
+// Serve para as células que só têm turma e sala ("12º ASBD1 - S1B1").
+function disciplinasDoCabecalho(celulas, yGrelha) {
+  const rotulo = (re) => celulas.find((c) => re.test(limpo(c.texto)) && c.y < yGrelha);
+  const titulo = rotulo(/^disciplinas?$/i);
+  const nivel = rotulo(/^n[ií]vel$/i);
+  if (!titulo || !nivel) return [];
+  const linhas = [];
+  celulas
+    .filter((c) => c.y > titulo.y + titulo.altura * 0.5 && c.y < yGrelha - titulo.altura * 0.5)
+    .sort((a, b) => a.y - b.y)
+    .forEach((c) => {
+      const linha = linhas.find((l) => Math.abs(l.y - c.y) <= c.altura * 0.6);
+      if (linha) linha.celulas.push(c); else linhas.push({ y: c.y, celulas: [c] });
+    });
+  const limiteNome = (titulo.x + nivel.x) / 2;
+  return linhas.map(({ celulas: cs }) => {
+    let nome = '';
+    let ano = null;
+    let turmas = [];
+    let siglas = [];
+    cs.sort((a, b) => a.x - b.x).forEach((c) => {
+      const t = limpo(c.texto);
+      if (/\d+\s*h\b/i.test(t)) {
+        siglas = t.split(';').map((p) => (/^(.+?)\s*-\s*\d+\s*h/i.exec(p.trim()) || [])[1]).filter(Boolean).map((s) => s.trim());
+      } else if (/^\d{1,2}\s*(?:º|°|ª|o)?\s*(?:ano)?$/i.test(t)) {
+        ano = t.match(/\d{1,2}/)[0];
+      } else if (c.x < limiteNome) {
+        nome = nome ? `${nome} ${t}` : t;
+      } else {
+        turmas = t.split(/[,;]/).map((p) => p.trim()).filter(Boolean);
+      }
+    });
+    const disciplina = siglas.length ? siglas.join('/') : nome;
+    return {
+      disciplina,
+      nome,
+      turmas: turmas.map((t) => (/^\d/.test(t) ? t : ano ? nomeTurma(ano, t) : t)).map(chave)
+    };
+  }).filter((d) => d.disciplina);
+}
+
+// Turma escrita na célula -> chave comparável com as do cabeçalho ("12ºASBD1" == "12º ASBD1")
+function chaveTurmaCelula(turma) {
+  const { ano, letra } = partesTurma(String(turma).replace(/\.º|º\.|ª/g, 'º'));
+  return chave(ano ? nomeTurma(ano, letra) : turma);
 }
 
 // Célula com o rótulo "Professor" (ou "Professor: Nome") do cabeçalho de um horário
@@ -128,8 +191,19 @@ function interpretarGrelha(celulas, { pagina = 1 } = {}) {
     });
     fechar();
   }
+
+  // Aulas sem disciplina na célula ("12º ASBD1 - S1B1"): a disciplina do cabeçalho que tem essa turma,
+  // ou a única disciplina do professor
+  const disciplinas = disciplinasDoCabecalho(celulas, Math.min(...dias.map((d) => d.y)));
+  linhas.forEach((l) => {
+    if (l.disciplina) return;
+    const daTurma = disciplinas.filter((d) => d.turmas.includes(chaveTurmaCelula(l.turma)));
+    const escolhida = daTurma.length === 1 ? daTurma[0] : disciplinas.length === 1 ? disciplinas[0] : null;
+    if (escolhida) { l.disciplina = escolhida.disciplina; l.deduzida = true; }
+  });
+
   const tempos = rotulos.map((r) => r.horas);
-  return { linhas, outras, tempos, professor: professorDoCabecalho(celulas), pagina };
+  return { linhas, outras, tempos, disciplinas, professor: professorDoCabecalho(celulas), pagina };
 }
 
 // Número de tempos (linhas da grelha) entre o início e o fim de uma aula
@@ -262,6 +336,17 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
       tempos: g.linhas.reduce((n, l) => n + temposEntre(g.tempos, l.inicio, l.fim), 0),
       outras: g.outras.map((o) => `${o.texto} (${NOMES_DIA[o.dia]} ${o.inicio}–${o.fim})`)
     });
+    // Células só com turma e sala: disciplina deduzida do cabeçalho, ou em falta
+    const deduzidas = g.linhas.filter((l) => l.deduzida);
+    const semDisciplina = g.linhas.filter((l) => !l.disciplina);
+    const quem = professor || 'um horário sem nome';
+    if (deduzidas.length) {
+      const nomes = [...new Set(deduzidas.map((l) => l.disciplina))].join(', ');
+      avisos.push(`${quem}${onde}: ${deduzidas.length} aula(s) só com turma e sala; a disciplina (${nomes}) foi tirada da tabela "Disciplinas" do cabeçalho.`);
+    }
+    if (semDisciplina.length) {
+      avisos.push(`${quem}${onde}: ${semDisciplina.length} aula(s) sem disciplina (ex.: "${semDisciplina[0].texto}") e não foi possível deduzi-la do cabeçalho. Escreva a disciplina na célula (turma - disciplina - sala).`);
+    }
     g.linhas.forEach((l) => linhas.push({
       linha: linhas.length + 1,
       turma: l.turma,

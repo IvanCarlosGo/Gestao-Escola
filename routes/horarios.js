@@ -3,6 +3,7 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { DIAS_SEMANA, labelDia, montarGrelha, temposDaEscola } = require('../config/horarioSlots');
 const { partesTurma, turmasCruzam, componentesTurma, ehTurmaJunta } = require('../config/ui');
+const { normalizarSala } = require('../config/salas');
 
 const hhmm = (hora) => String(hora || '').slice(0, 5);
 
@@ -47,9 +48,9 @@ async function verificarConflitos(escolaId, { id, turma_id, professor_id, discip
     return `${doProfessor.professor_nome} já tem aula no ${doProfessor.turma_nome} das ${intervalo(doProfessor)}.`;
   }
 
-  const salaNorm = String(sala || '').trim().toLowerCase();
+  const salaNorm = normalizarSala(sala).toLowerCase();
   if (salaNorm) {
-    const daSala = sobrepostas.find((h) => String(h.sala || '').trim().toLowerCase() === salaNorm && !mesmaAula(h));
+    const daSala = sobrepostas.find((h) => normalizarSala(h.sala).toLowerCase() === salaNorm && !mesmaAula(h));
     if (daSala) {
       return `A ${daSala.sala} já está ocupada pelo ${daSala.turma_nome} das ${intervalo(daSala)}.`;
     }
@@ -207,7 +208,7 @@ router.post('/', async (req, res, next) => {
     await pool.query(
       `INSERT INTO horarios (escola_id, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.escolaId, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? sala.trim() : null]
+      [req.escolaId, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null]
     );
 
     redirectGrelha(req, res, turma_id, 'success', `Aula adicionada: ${labelDia(dia_semana)}, ${hhmm(hora_inicio)}–${hhmm(hora_fim)}.`);
@@ -235,7 +236,7 @@ router.put('/:id', async (req, res, next) => {
     await pool.query(
       `UPDATE horarios SET professor_id = ?, disciplina_id = ?, turma_id = ?, dia_semana = ?,
         hora_inicio = ?, hora_fim = ?, sala = ? WHERE id = ? AND escola_id = ?`,
-      [professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? sala.trim() : null, req.params.id, req.escolaId]
+      [professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null, req.params.id, req.escolaId]
     );
 
     redirectGrelha(req, res, turma_id, 'success', 'Aula atualizada.');

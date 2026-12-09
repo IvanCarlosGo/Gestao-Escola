@@ -5,6 +5,14 @@ const { pool } = require('../config/db');
 const { DIAS_SEMANA, labelDia, temposDaEscola, turnoDeHora } = require('../config/horarioSlots');
 const { MOTIVOS_FALTA } = require('../config/ui');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
+const { blocoDaSala, blocosDasAulas } = require('../config/salas');
+
+// Filtro opcional ?bloco=Bloco 1 (ou ?bloco=1); ?bloco=sem dá as aulas sem bloco
+function filtrarBloco(lista, bloco) {
+  if (!bloco) return lista;
+  const alvo = /^\d+$/.test(String(bloco)) ? `Bloco ${Number(bloco)}` : String(bloco);
+  return lista.filter((a) => (alvo === 'sem' ? !a.bloco : a.bloco === alvo));
+}
 const {
   PERFIS, SQL_UTILIZADOR_ATIVO, verificarPalavraPasse, criarTokenApi, idDoTokenApi, bloqueado, registarFalha, limparFalhas
 } = require('../config/auth');
@@ -109,14 +117,17 @@ router.get('/eu', (req, res) => res.json(dadosUtilizador(req.utilizador)));
 router.get('/aulas-agora', async (req, res, next) => {
   try {
     const agora = new Date();
-    const { aulas, proximaAula, diaKey, hoje, hora } = await aulasAgora(req.escolaId, agora);
-    calcularProgresso(aulas, agora);
+    const { aulas: todas, proximaAula, diaKey, hoje, hora } = await aulasAgora(req.escolaId, agora);
+    calcularProgresso(todas, agora);
+    todas.forEach((a) => { a.bloco = blocoDaSala(a.sala); });
+    const aulas = filtrarBloco(todas, req.query.bloco);
     res.json({
       data: hoje,
       hora: hhmm(hora),
       dia_semana: diaKey,
       dia_semana_nome: diaKey ? labelDia(diaKey) : null,
       proxima_aula: proximaAula ? hhmm(proximaAula.hora_inicio) : null,
+      blocos: blocosDasAulas(todas),
       aulas: aulas.map((a) => ({
         horario_id: a.horario_id,
         professor_id: a.professor_id,
@@ -126,6 +137,7 @@ router.get('/aulas-agora', async (req, res, next) => {
         turma_id: a.turma_id,
         turma_nome: a.turma_nome,
         sala: a.sala,
+        bloco: a.bloco,
         hora_inicio: hhmm(a.hora_inicio),
         hora_fim: hhmm(a.hora_fim),
         minutos_restantes: a.minutosRestantes,
@@ -178,7 +190,8 @@ router.get('/horarios', async (req, res, next) => {
     sql += " ORDER BY FIELD(h.dia_semana, 'segunda','terca','quarta','quinta','sexta'), h.hora_inicio, t.nome";
 
     const [horarios] = await pool.query(sql, params);
-    res.json(horarios.map((h) => ({ ...h, hora_inicio: hhmm(h.hora_inicio), hora_fim: hhmm(h.hora_fim) })));
+    const lista = horarios.map((h) => ({ ...h, bloco: blocoDaSala(h.sala), hora_inicio: hhmm(h.hora_inicio), hora_fim: hhmm(h.hora_fim) }));
+    res.json(filtrarBloco(lista, req.query.bloco));
   } catch (err) {
     next(err);
   }

@@ -1,6 +1,7 @@
 // Importação de horários: análise (pré-visualização) e gravação
 const { DIAS_SEMANA, labelDia, letivos, temposDaEscola } = require('../horarioSlots');
 const { turmasCruzam } = require('../ui');
+const { normalizarSala } = require('../salas');
 const {
   EMAIL_VALIDO, chave, limpo, catalogoEscola, criarResolvedores, criarGarantidores, emTransacao, contarEstados
 } = require('./comum');
@@ -87,7 +88,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     else if (HORA.test(inicio) && fim <= inicio) erros.push('A hora de fim tem de ser depois da hora de início.');
     if (HORA.test(inicio) && !bloco) avisos.push(`${inicio} não coincide com o início de um bloco da grelha: a aula pode não aparecer na grelha.`);
 
-    return { l, erros, avisos, turma, disciplina, prof, dia, inicio, fim, sala: limpo(l.sala) };
+    return { l, erros, avisos, turma, disciplina, prof, dia, inicio, fim, sala: normalizarSala(l.sala) };
   });
 
   // Substituir: apaga o horário atual das turmas (já existentes) que vêm no ficheiro
@@ -101,7 +102,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     .filter((h) => !turmasSubstituir.has(h.turma_id))
     .map((h) => ({
       turma: `id:${h.turma_id}`, prof: `id:${h.professor_id}`, disc: `id:${h.disciplina_id}`,
-      sala: chave(h.sala), dia: h.dia_semana, inicio: hhmm(h.hora_inicio), fim: hhmm(h.hora_fim),
+      sala: chave(normalizarSala(h.sala)), dia: h.dia_semana, inicio: hhmm(h.hora_inicio), fim: hhmm(h.hora_fim),
       onde: 'no horário atual', turmaNome: h.turma_nome, profNome: h.professor_nome, discNome: h.disciplina_nome
     }));
 
