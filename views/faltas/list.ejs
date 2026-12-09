@@ -28,7 +28,7 @@
         </div>
 
         <form class="filters-bar" method="GET" action="/faltas">
-          <select name="professor_id">
+          <select name="professor_id" data-pesquisa="Escreva o nome do professor…">
             <option value="">Todos os professores</option>
             <% professores.forEach(p => { %>
               <option value="<%= p.id %>" <%= String(filtros.professor_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>

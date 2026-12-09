@@ -5,7 +5,7 @@ const router = express.Router();
 const { pool } = require('../config/db');
 const { temaDaCor, COR_PADRAO } = require('../config/cores');
 const { MARCA } = require('../config/marca');
-const { diasDeFalta, equivalenciaDias, nomeOrigem } = require('../config/faltas');
+const { diasDeFalta, equivalenciaDias, nomeOrigem, ORIGENS_FALTA } = require('../config/faltas');
 const { ordenarPorNome } = require('../config/ui');
 
 const PASTA_PUBLICA = path.join(__dirname, '..', 'public');
@@ -26,12 +26,14 @@ const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().joi
 // Filtros partilhados pelo PDF e pelo CSV (período, professor, estado); soFaltas deixa os atrasos de fora
 async function obterFaltasFiltradas(escolaId, query, { soFaltas = false } = {}) {
   const { data_inicio, data_fim, professor_id, estado } = query;
+  const origem = origemRelatorio(query);
   let where = ' WHERE f.escola_id = ? ';
   const params = [escolaId];
   if (soFaltas) where += " AND f.tipo = 'falta' ";
   if (data_inicio) { where += ' AND f.data_falta >= ? '; params.push(data_inicio); }
   if (data_fim) { where += ' AND f.data_falta <= ? '; params.push(data_fim); }
   if (professor_id) { where += ' AND f.professor_id = ? '; params.push(professor_id); }
+  if (origem) { where += ' AND f.origem = ? '; params.push(origem); }
   if (estado === 'justificada') where += ' AND f.justificada = 1 ';
   if (estado === 'injustificada') where += ' AND f.justificada = 0 ';
 
@@ -50,9 +52,14 @@ async function obterFaltasFiltradas(escolaId, query, { soFaltas = false } = {}) 
 // Versão do relatório: provisório (pode ainda mudar: justificações pendentes) ou final (para arquivo/assinatura)
 const versaoRelatorio = (query) => (query.versao === 'final' ? 'final' : 'provisorio');
 
+// Faltas incluídas: todas (null), só às aulas ou só de coordenação/convocatória
+const origemRelatorio = (query) => (query.origem === 'aula' || ORIGENS_FALTA[query.origem] ? query.origem : null);
+const SUBTITULO_ORIGEM = { aula: 'Faltas às aulas', coordenacao: 'Faltas à coordenação', convocatoria: 'Faltas a convocatórias' };
+
 function sufixoFicheiro(query) {
   const partes = [query.data_inicio, query.data_fim].filter(Boolean);
-  return `_${versaoRelatorio(query)}${partes.length ? `_${partes.join('_a_')}` : ''}`;
+  const origem = origemRelatorio(query);
+  return `_${versaoRelatorio(query)}${origem ? `_${origem}` : ''}${partes.length ? `_${partes.join('_a_')}` : ''}`;
 }
 
 router.get('/', async (req, res, next) => {
@@ -203,7 +210,13 @@ router.get('/exportar.pdf', async (req, res, next) => {
       try { doc.image(LOGO, esq, 38, { fit: [44, 44] }); xTitulo = esq + 56; } catch (e) { /* logótipo ilegível: segue sem ele */ }
     }
     doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(16).text(TITULO, xTitulo, 42);
-    doc.fillColor(CINZA).font('Helvetica').fontSize(10).text(NOME_ESCOLA, xTitulo, 62, { width: largura - (xTitulo - esq) - 150 });
+    const origem = origemRelatorio(req.query);
+    doc.fillColor(CINZA).font('Helvetica').fontSize(10)
+      .text(NOME_ESCOLA, xTitulo, 62, { width: largura - (xTitulo - esq) - 150, height: 13, ellipsis: true });
+    if (origem) {
+      doc.fillColor(COR).font('Helvetica-Bold').fontSize(9)
+        .text(SUBTITULO_ORIGEM[origem], xTitulo, 76, { width: largura - (xTitulo - esq) - 150, lineBreak: false });
+    }
     doc.fillColor(CLARO).font('Helvetica').fontSize(8.5).text('Período', esq, 46, { width: largura, align: 'right' });
     doc.fillColor(TEXTO).font('Helvetica-Bold').fontSize(10).text(periodo, esq, 60, { width: largura, align: 'right' });
     doc.moveTo(esq, 92).lineTo(esq + largura, 92).strokeColor(COR).lineWidth(1.2).stroke();

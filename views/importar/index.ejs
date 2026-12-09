@@ -107,7 +107,7 @@ Maria Costa"></textarea>
               </label>
               <div class="form-group import-professor">
                 <label for="importProfessor">Professor do horário <small class="hint">(só para o horário em grelha de um professor)</small></label>
-                <select name="professor_id" id="importProfessor">
+                <select name="professor_id" id="importProfessor" data-pesquisa="Escreva o nome do professor…">
                   <option value="">Detetar no ficheiro (campo "Professor")</option>
                   <% professores.forEach((p) => { %><option value="<%= p.id %>"><%= p.nome %></option><% }) %>
                 </select>

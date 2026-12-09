@@ -57,27 +57,28 @@
 
           <div class="card">
             <div class="card-header"><h3>Gerar relatório</h3></div>
-            <p class="page-subtitle export-intro">
-              Escolha os filtros (opcional) e o formato. O PDF lista todos os professores, as datas das faltas e o total, com a equivalência em dias (<%= faltasPorDia %> faltas = 1 dia).
-            </p>
+           
 
             <form method="GET" action="/relatorios/exportar.pdf" class="export-form">
-              <div class="form-group">
-                <label>Tipo de relatório</label>
-                <div class="radio-row">
-                  <label class="radio-option">
-                    <input type="radio" name="versao" value="provisorio" checked>
-                    <span class="radio-mark"></span> Provisório
-                  </label>
-                  <label class="radio-option">
-                    <input type="radio" name="versao" value="final">
-                    <span class="radio-mark"></span> Final
-                  </label>
-                </div>
-                <span class="hint">Provisório: com marca de água, para conferência. Final: com data de emissão e espaço para assinaturas.</span>
-              </div>
-
               <div class="form-grid">
+                <div class="form-group">
+                  <label for="relVersao">Tipo de relatório</label>
+                  <select name="versao" id="relVersao">
+                    <option value="provisorio">Provisório</option>
+                    <option value="final">Final</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="relOrigem">Faltas a incluir</label>
+                  <select name="origem" id="relOrigem">
+                    <option value="">Todas as faltas</option>
+                    <option value="aula">Só faltas às aulas</option>
+                    <% Object.entries(origensFalta).forEach(([chave, o]) => { %>
+                      <option value="<%= chave %>">Só <%= o.nome.toLowerCase() %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="form-group full"><span class="hint" id="relVersaoAjuda">Provisório: com marca de água, para conferência.</span></div>
                 <div class="form-group">
                   <label>De</label>
                   <input type="date" name="data_inicio">
@@ -88,7 +89,7 @@
                 </div>
                 <div class="form-group full">
                   <label>Professor</label>
-                  <select name="professor_id">
+                  <select name="professor_id" data-pesquisa="Escreva o nome do professor…">
                     <option value="">Todos os professores</option>
                     <% professores.forEach(p => { %>
                       <option value="<%= p.id %>"><%= p.nome %></option>
@@ -129,6 +130,20 @@
     </div>
   </div>
   <script>
+    // Explicação do tipo de relatório escolhido
+    (() => {
+      const sel = document.getElementById('relVersao');
+      const ajuda = document.getElementById('relVersaoAjuda');
+      if (!sel || !ajuda) return;
+      const textos = {
+        provisorio: 'Provisório: com marca de água, para conferência.',
+        final: 'Final: com data de emissão e espaço para assinaturas.'
+      };
+      const atualizar = () => { ajuda.textContent = textos[sel.value]; };
+      sel.addEventListener('change', atualizar);
+      atualizar();
+    })();
+
     // Atalhos de período para o relatório
     (() => {
       const form = document.querySelector('.export-form');

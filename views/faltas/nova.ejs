@@ -38,7 +38,7 @@
 
             <div class="form-group">
               <label>Professor <span class="req">*</span></label>
-              <select name="professor_id" required>
+              <select name="professor_id" required data-pesquisa="Escreva o nome do professor…">
                 <option value="">Selecione o professor</option>
                 <% professores.filter(p => p.ativo || String(falta.professor_id) === String(p.id)).forEach(p => { %>
                   <option value="<%= p.id %>" <%= String(falta.professor_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>
