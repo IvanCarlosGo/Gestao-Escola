@@ -112,6 +112,18 @@ router.get('/', async (req, res, next) => {
       p.assiduidade = Math.round(percentagemAssiduidade(p.faltas_mes, diasUteis));
     });
 
+    // Contagem da escola inteira (independente da pesquisa)
+    const [[contagem]] = await pool.query(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(ativo = 1), 0) AS ativos
+         FROM professores WHERE escola_id = ?`,
+      [req.escolaId]
+    );
+    const totais = {
+      total: Number(contagem.total),
+      ativos: Number(contagem.ativos),
+      inativos: Number(contagem.total) - Number(contagem.ativos)
+    };
+
     const POR_PAGINA = 8;
     const totalPaginas = Math.max(1, Math.ceil(todos.length / POR_PAGINA));
     const pagina = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), totalPaginas);
@@ -122,6 +134,7 @@ router.get('/', async (req, res, next) => {
       pageTitle: 'Professores',
       activePage: 'professores',
       professores,
+      totais,
       paginacao: {
         pagina,
         totalPaginas,

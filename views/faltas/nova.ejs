@@ -30,7 +30,7 @@
                 <option value="aula" <%= falta.origem === 'aula' ? 'selected' : '' %>>Falta a uma aula (1 tempo)</option>
                 <% Object.entries(origensFalta).forEach(([chave, o]) => { %>
                   <option value="<%= chave %>" <%= falta.origem === chave ? 'selected' : '' %>>
-                    <%= o.nome %> (<%= o.tempos === faltasPorDia ? '1 dia = ' + o.tempos + ' tempos' : o.tempos + ' tempos' %>)
+                    <%= o.nome %> (<%= o.tempos === faltasPorDia ? '1 dia' : o.tempos + ' tempos' %>)
                   </option>
                 <% }) %>
               </select>

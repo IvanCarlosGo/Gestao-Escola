@@ -25,9 +25,24 @@
           <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
+        <div class="stat-mini-grid">
+          <div class="stat-card">
+            <div class="stat-icon indigo"><i class="fa-solid fa-user-group"></i></div>
+            <div><div class="stat-value"><%= totais.total %></div><div class="stat-label">Total de professores</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon green"><i class="fa-solid fa-user-check"></i></div>
+            <div><div class="stat-value"><%= totais.ativos %></div><div class="stat-label">Ativos</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon amber"><i class="fa-solid fa-user-slash"></i></div>
+            <div><div class="stat-value"><%= totais.inativos %></div><div class="stat-label">Inativos</div></div>
+          </div>
+        </div>
+
         <% if (termo) { %>
           <div class="filter-chip">
-            Resultados para "<strong><%= termo %></strong>"
+            <%= paginacao.total %> <%= paginacao.total === 1 ? 'resultado' : 'resultados' %> para "<strong><%= termo %></strong>"
             <a href="/professores" title="Limpar pesquisa"><i class="fa-solid fa-xmark"></i></a>
           </div>
         <% } %>
