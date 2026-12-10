@@ -20,10 +20,19 @@
         <% } %>
 
         <div class="page-toolbar">
-          <div class="page-subtitle">Total: <%= faltas.length %> registo(s) · <%= totalTempos %> tempo(s) · as faltas das aulas são registadas pela aplicação móvel</div>
+          <div class="page-subtitle">Total: <%= faltas.length %> registo(s) · <%= totalTempos %> tempo(s)</div>
           <div class="toolbar-actions">
-            <a href="/relatorios" class="btn btn-outline"><i class="fa-regular fa-file-pdf"></i> Gerar relatório</a>
-            <a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Adicionar falta</a>
+            <%# Exportar o que está filtrado (o PDF conta só as faltas: os atrasos ficam de fora) %>
+            <% const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString(); %>
+            <details class="menu-exportar">
+              <summary class="btn btn-outline"><i class="fa-solid fa-file-export"></i> Exportar <i class="fa-solid fa-chevron-down"></i></summary>
+              <div class="menu-exportar-lista">
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=provisorio"><i class="fa-regular fa-file-pdf"></i> Relatório provisório (PDF)</a>
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=final"><i class="fa-solid fa-file-pdf"></i> Relatório final (PDF)</a>
+                <a href="/relatorios/exportar.csv?<%= qs %>"><i class="fa-regular fa-file-excel"></i> Lista para Excel (CSV)</a>
+              </div>
+            </details>
+            <a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Registar falta</a>
           </div>
         </div>
 
@@ -55,8 +64,13 @@
             <option value="injustificada" <%= filtros.status === 'injustificada' ? 'selected' : '' %>>Por justificar</option>
           </select>
 
-          <input type="date" name="data_inicio" value="<%= filtros.data_inicio || '' %>">
-          <input type="date" name="data_fim" value="<%= filtros.data_fim || '' %>">
+          <input type="date" name="data_inicio" value="<%= filtros.data_inicio || '' %>" title="Desde">
+          <input type="date" name="data_fim" value="<%= filtros.data_fim || '' %>" title="Até">
+          <span class="filtros-periodo">
+            <button type="button" class="btn btn-soft btn-sm" data-periodo="mes">Este mês</button>
+            <button type="button" class="btn btn-soft btn-sm" data-periodo="mes-anterior">Mês anterior</button>
+            <button type="button" class="btn btn-soft btn-sm" data-periodo="ano">Este ano</button>
+          </span>
 
           <div class="filters-actions">
             <a href="/faltas" class="btn btn-soft btn-sm"><i class="fa-solid fa-rotate-left"></i> Limpar</a>
@@ -148,6 +162,29 @@
       </main>
     </div>
   </div>
+  <script>
+    // Atalhos de período: preenchem as datas e filtram logo
+    (() => {
+      const form = document.querySelector('.filters-bar');
+      const inicio = form.querySelector('[name="data_inicio"]');
+      const fim = form.querySelector('[name="data_fim"]');
+      const iso = (d) => d.toLocaleDateString('sv-SE');
+      form.querySelectorAll('[data-periodo]').forEach((btn) => btn.addEventListener('click', () => {
+        const hoje = new Date();
+        const p = btn.dataset.periodo;
+        if (p === 'mes') { inicio.value = iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)); fim.value = iso(hoje); }
+        if (p === 'mes-anterior') {
+          inicio.value = iso(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1));
+          fim.value = iso(new Date(hoje.getFullYear(), hoje.getMonth(), 0));
+        }
+        if (p === 'ano') { inicio.value = iso(new Date(hoje.getFullYear(), 0, 1)); fim.value = iso(hoje); }
+        form.submit();
+      }));
+      // Fecha o menu Exportar ao clicar fora
+      const menu = document.querySelector('.menu-exportar');
+      document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target)) menu.open = false; });
+    })();
+  </script>
   <%- include('../partials/scripts') %>
 </body>
 </html>

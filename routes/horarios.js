@@ -78,6 +78,12 @@ async function daEscola(escolaId, { professor_id, disciplina_id }, turmaIds) {
   return r.p > 0 && r.d > 0 && r.t === turmaIds.length;
 }
 
+// Liga o professor à disciplina e às turmas da aula (para o preenchimento automático da grelha)
+async function ligarProfessor(professorId, disciplinaId, turmaIds) {
+  await pool.query('INSERT IGNORE INTO professor_disciplinas (professor_id, disciplina_id) VALUES (?, ?)', [professorId, disciplinaId]);
+  await pool.query('INSERT IGNORE INTO professor_turmas (professor_id, turma_id) VALUES ?', [turmaIds.map((t) => [professorId, t])]);
+}
+
 function validarAula(body) {
   const { professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim } = body;
   if (!professor_id || !disciplina_id || !turma_id || !dia_semana || !hora_inicio || !hora_fim) {
@@ -139,10 +145,11 @@ router.get('/', async (req, res, next) => {
              WHERE pd.professor_id = p.id) AS disciplinas,
           (SELECT COUNT(*) FROM horarios h WHERE h.professor_id = p.id AND ${sqlDaTurma()}) AS aulas_turma
          FROM professores p
-         JOIN professor_turmas pt ON pt.professor_id = p.id AND pt.turma_id = ?
-         WHERE p.ativo = 1
+         WHERE p.ativo = 1 AND p.escola_id = ? AND (
+           EXISTS (SELECT 1 FROM professor_turmas pt WHERE pt.professor_id = p.id AND pt.turma_id = ?)
+           OR EXISTS (SELECT 1 FROM horarios h WHERE h.professor_id = p.id AND ${sqlDaTurma()}))
          ORDER BY p.nome ASC`,
-        [turma.id, turma.id, turma.id]
+        [turma.id, turma.id, req.escolaId, turma.id, turma.id, turma.id]
       );
     }
 
@@ -218,6 +225,7 @@ router.post('/', async (req, res, next) => {
       [req.escolaId, professor_id, disciplina_id, turmaIds[0], dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null]
     );
     await guardarJuntas(pool, r.insertId, turmaIds[0], turmaIds);
+    await ligarProfessor(professor_id, disciplina_id, turmaIds);
 
     redirectGrelha(req, res, turma_id, 'success', `Aula adicionada: ${labelDia(dia_semana)}, ${hhmm(hora_inicio)}–${hhmm(hora_fim)}.`);
   } catch (err) {
@@ -253,6 +261,7 @@ router.put('/:id', async (req, res, next) => {
       [professor_id, disciplina_id, principal, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null, req.params.id, req.escolaId]
     );
     await guardarJuntas(pool, req.params.id, principal, turmaIds);
+    await ligarProfessor(professor_id, disciplina_id, turmaIds);
 
     redirectGrelha(req, res, turma_id, 'success', 'Aula atualizada.');
   } catch (err) {

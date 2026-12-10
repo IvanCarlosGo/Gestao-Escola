@@ -10,7 +10,7 @@
     <div class="main-content">
       <%- include('../partials/topbar', {
         pageSubtitle: 'Escolha a turma e clique num bloco da grelha para adicionar ou alterar uma aula.',
-        pageAction: ehAdmin ? '<a href="/importar" class="btn btn-outline"><i class="fa-solid fa-file-import"></i> Importar horários de Excel</a>' : ''
+        pageAction: ehAdmin ? '<a href="/importar" class="btn btn-outline"><i class="fa-solid fa-file-import"></i> Importar horários</a>' : ''
       }) %>
 
       <main class="content-body">
@@ -80,7 +80,7 @@
             modo: 'turma',
             fixoId: turma.id,
             titulo: 'Horário do ' + turma.nome,
-            subtitulo: turma.ano_letivo,
+            subtitulo: anoLetivoAtual(),
             redirect: '',
             podeEditar: ehAdmin
           }) %>
@@ -94,7 +94,7 @@
               <% if (professoresTurma.length === 0) { %>
                 <div class="info-box">
                   <i class="fa-solid fa-circle-info"></i>
-                  <span>Nenhum professor está associado a esta turma. Associe professores no perfil de cada um (Editar → Turmas) para que o professor seja escolhido automaticamente.</span>
+                  <span>Esta turma ainda não tem aulas. Clique num bloco da grelha para adicionar a primeira — os professores aparecem aqui automaticamente.</span>
                 </div>
               <% } else { %>
                 <% professoresTurma.forEach(p => { %>

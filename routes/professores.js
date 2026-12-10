@@ -46,18 +46,12 @@ async function idsDaEscola(tabela, ids, escolaId) {
   return linhas.map((l) => l.id);
 }
 
-async function syncRelacoes(escolaId, professorId, disciplinaIds, turmaIds) {
+// Disciplinas do professor (escolhidas no formulário). As turmas não se escolhem: vêm do horário.
+async function syncDisciplinas(escolaId, professorId, disciplinaIds) {
   const disciplinas = await idsDaEscola('disciplinas', disciplinaIds, escolaId);
-  const turmas = await idsDaEscola('turmas', turmaIds, escolaId);
-
   await pool.query('DELETE FROM professor_disciplinas WHERE professor_id = ?', [professorId]);
-  await pool.query('DELETE FROM professor_turmas WHERE professor_id = ?', [professorId]);
-
   if (disciplinas.length) {
     await pool.query('INSERT INTO professor_disciplinas (professor_id, disciplina_id) VALUES ?', [disciplinas.map((id) => [professorId, id])]);
-  }
-  if (turmas.length) {
-    await pool.query('INSERT INTO professor_turmas (professor_id, turma_id) VALUES ?', [turmas.map((id) => [professorId, id])]);
   }
 }
 
@@ -155,7 +149,7 @@ router.get('/', async (req, res, next) => {
 // FORMULÁRIO NOVO
 router.get('/novo', async (req, res, next) => {
   try {
-    await renderForm(req, res, {}, { disciplinas: [], turmas: [] }, null);
+    await renderForm(req, res, {}, { disciplinas: [] }, null);
   } catch (err) {
     next(err);
   }
@@ -165,8 +159,7 @@ router.get('/novo', async (req, res, next) => {
 router.post('/', receberFoto, async (req, res, next) => {
   const { nome, email, telefone, data_admissao, ativo } = req.body;
   const disciplinaIds = toArray(req.body.disciplinas).map(Number);
-  const turmaIds = toArray(req.body.turmas).map(Number);
-  const selecionadas = { disciplinas: disciplinaIds, turmas: turmaIds };
+  const selecionadas = { disciplinas: disciplinaIds };
   try {
     if (!nome || disciplinaIds.length === 0) {
       return renderForm(req, res, req.body, selecionadas, 'Nome e pelo menos uma disciplina são obrigatórios.');
@@ -186,7 +179,7 @@ router.post('/', receberFoto, async (req, res, next) => {
       throw e;
     }
 
-    await syncRelacoes(req.escolaId, result.insertId, disciplinaIds, turmaIds);
+    await syncDisciplinas(req.escolaId, result.insertId, disciplinaIds);
 
     // Segue logo para a grelha do horário do novo professor
     res.redirect(`/professores/${result.insertId}?tab=horario&success=${encodeURIComponent('Professor criado. Clique nos blocos da grelha para atribuir o horário.')}`);
@@ -232,6 +225,9 @@ router.get('/:id', async (req, res, next) => {
       h.turmas = [{ id: h.turma_id, nome: h.turma_nome }, ...(juntas.get(h.id) || [])];
       h.turma_nome = h.turmas.map((t) => t.nome).join(' + ');
     });
+    // Turmas do professor = as do seu horário (ordenadas pelo nome)
+    const turmasHorario = [...new Map(horarios.flatMap((h) => h.turmas).map((t) => [t.id, t])).values()]
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt', { numeric: true }));
 
     // Os totais contam só faltas (os atrasos aparecem no histórico, mas não entram na regra dos 5 tempos)
     const soFaltas = faltas.filter((f) => f.tipo !== 'atraso');
@@ -243,22 +239,22 @@ router.get('/:id', async (req, res, next) => {
 
     // Opções do modal da grelha: as turmas e disciplinas do professor aparecem primeiro
     const catalogo = await getCatalogo(req.escolaId);
-    const idsTurmas = turmas.map((t) => t.id);
+    const idsTurmas = [...new Set([...turmas, ...turmasHorario].map((t) => t.id))];
     const idsDisciplinas = disciplinas.map((d) => d.id);
     const opcoesHorario = {
       turmas: catalogo.turmas.map((t) => ({ id: t.id, nome: t.nome, principal: idsTurmas.includes(t.id) })),
       disciplinas: catalogo.disciplinas.map((d) => ({ id: d.id, nome: d.nome, principal: idsDisciplinas.includes(d.id) }))
     };
 
-    const tabsValidas = ['resumo', 'horario', 'faltas', 'disciplinas', 'turmas'];
-    const tab = tabsValidas.includes(req.query.tab) ? req.query.tab : 'resumo';
+    // Dois separadores: Faltas (números + histórico) e Horário
+    const tab = req.query.tab === 'horario' ? 'horario' : 'faltas';
 
     res.render('professores/show', {
       pageTitle: professor.nome,
       activePage: 'professores',
       professor,
       disciplinas,
-      turmas,
+      turmas: turmasHorario,
       faltas,
       faltasAgrupadas: agruparLotes(faltas),
       horarios,
@@ -285,12 +281,7 @@ router.get('/:id/editar', async (req, res, next) => {
     if (!professor) return naoEncontrado(res);
 
     const [disciplinasSel] = await pool.query('SELECT disciplina_id FROM professor_disciplinas WHERE professor_id = ?', [professor.id]);
-    const [turmasSel] = await pool.query('SELECT turma_id FROM professor_turmas WHERE professor_id = ?', [professor.id]);
-
-    await renderForm(req, res, professor, {
-      disciplinas: disciplinasSel.map((r) => r.disciplina_id),
-      turmas: turmasSel.map((r) => r.turma_id)
-    }, null);
+    await renderForm(req, res, professor, { disciplinas: disciplinasSel.map((r) => r.disciplina_id) }, null);
   } catch (err) {
     next(err);
   }
@@ -300,8 +291,7 @@ router.get('/:id/editar', async (req, res, next) => {
 router.put('/:id', receberFoto, async (req, res, next) => {
   const { nome, email, telefone, data_admissao, ativo } = req.body;
   const disciplinaIds = toArray(req.body.disciplinas).map(Number);
-  const turmaIds = toArray(req.body.turmas).map(Number);
-  const selecionadas = { disciplinas: disciplinaIds, turmas: turmaIds };
+  const selecionadas = { disciplinas: disciplinaIds };
   let professorForm = { ...req.body, id: req.params.id };
   let fotoNova = null;
   try {
@@ -325,7 +315,7 @@ router.put('/:id', receberFoto, async (req, res, next) => {
     fotoNova = null; // já está gravada
     if (professor.foto && professor.foto !== foto) await apagarFicheiro('professores', professor.foto);
 
-    await syncRelacoes(req.escolaId, professor.id, disciplinaIds, turmaIds);
+    await syncDisciplinas(req.escolaId, professor.id, disciplinaIds);
 
     res.redirect(`/professores/${professor.id}?success=Dados atualizados com sucesso.`);
   } catch (err) {

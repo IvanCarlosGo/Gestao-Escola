@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma } = require('../config/ui');
+const { ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma, anoLetivoAtual } = require('../config/ui');
 
 // Formulário com dois dropdowns (Ano + Turma); o nome "10ºA" é montado a partir deles.
 // Na Turma há a opção "Outro nome", para turmas como "10º ASIBD1".
@@ -26,7 +26,7 @@ function dadosDoForm(body) {
   if (!body.ano || !turmaEscolhida) {
     erro = personalizado ? 'Escreva o nome da turma.' : 'Escolha o ano e a turma.';
   } else if (personalizado && !NOME_TURMA_VALIDO.test(turmaEscolhida)) {
-    erro = 'O nome da turma só pode ter letras, números, espaços, hífens e "+" para turmas juntas (até 20 caracteres).';
+    erro = 'O nome da turma só pode ter letras, números, espaços e hífens (até 20 caracteres). Turmas juntas numa aula marcam-se na própria aula do horário.';
   }
 
   return { ...body, turmaEscolhida, nome: erro ? '' : nomeTurma(body.ano, turmaEscolhida), erro };
@@ -37,7 +37,8 @@ router.get('/', async (req, res, next) => {
   try {
     const [turmas] = await pool.query(`
       SELECT t.*,
-        (SELECT COUNT(*) FROM professor_turmas pt WHERE pt.turma_id = t.id) AS total_professores,
+        (SELECT COUNT(DISTINCT h.professor_id) FROM horarios h WHERE h.turma_id = t.id
+          OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_professores,
         (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id
           OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_aulas
       FROM turmas t
@@ -45,10 +46,20 @@ router.get('/', async (req, res, next) => {
       ORDER BY t.nome ASC
     `, [req.escolaId]);
 
+    const [disciplinas] = await pool.query(`
+      SELECT d.*,
+        (SELECT COUNT(DISTINCT pd.professor_id) FROM professor_disciplinas pd WHERE pd.disciplina_id = d.id) AS total_professores,
+        (SELECT COUNT(*) FROM horarios h WHERE h.disciplina_id = d.id) AS total_aulas
+      FROM disciplinas d
+      WHERE d.escola_id = ?
+      ORDER BY d.nome ASC
+    `, [req.escolaId]);
+
     res.render('turmas/list', {
-      pageTitle: 'Turmas',
+      pageTitle: 'Turmas e disciplinas',
       activePage: 'turmas',
       turmas,
+      disciplinas,
       success: req.query.success,
       error: req.query.error
     });
@@ -67,7 +78,7 @@ router.post('/', async (req, res, next) => {
   const turma = dadosDoForm(req.body);
   try {
     if (turma.erro) return renderForm(res, turma, turma.erro);
-    await pool.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [req.escolaId, turma.nome, turma.ano_letivo || '2025/2026']);
+    await pool.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [req.escolaId, turma.nome, anoLetivoAtual()]);
     res.redirect(`/turmas?success=${encodeURIComponent(`Turma ${turma.nome} criada com sucesso.`)}`);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return renderForm(res, turma, `Já existe a turma ${turma.nome}.`);
@@ -91,7 +102,7 @@ router.put('/:id', async (req, res, next) => {
   const turma = { ...dadosDoForm(req.body), id: req.params.id };
   try {
     if (turma.erro) return renderForm(res, turma, turma.erro);
-    await pool.query('UPDATE turmas SET nome = ?, ano_letivo = ? WHERE id = ? AND escola_id = ?', [turma.nome, turma.ano_letivo || '2025/2026', req.params.id, req.escolaId]);
+    await pool.query('UPDATE turmas SET nome = ? WHERE id = ? AND escola_id = ?', [turma.nome, req.params.id, req.escolaId]);
     res.redirect(`/turmas?success=${encodeURIComponent(`Turma ${turma.nome} atualizada com sucesso.`)}`);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return renderForm(res, turma, `Já existe a turma ${turma.nome}.`);

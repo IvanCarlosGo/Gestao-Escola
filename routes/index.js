@@ -9,38 +9,6 @@ const { blocoDaSala, blocosDasAulas } = require('../config/salas');
 
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-// Dados fictícios para pré-visualizar a lista "Professores com aula agora" fora do horário letivo.
-// Usa os professores ativos reais (com a sua disciplina e turma) e inventa aulas a decorrer agora.
-async function aulasDemo(escolaId, agora) {
-  const [profs] = await pool.query(
-    `SELECT p.id AS professor_id, p.nome AS professor_nome, p.foto AS professor_foto,
-      (SELECT d.nome FROM professor_disciplinas pd JOIN disciplinas d ON d.id = pd.disciplina_id
-         WHERE pd.professor_id = p.id ORDER BY d.nome LIMIT 1) AS disciplina_nome,
-      (SELECT t.nome FROM professor_turmas pt JOIN turmas t ON t.id = pt.turma_id
-         WHERE pt.professor_id = p.id ORDER BY t.nome LIMIT 1) AS turma_nome
-     FROM professores p WHERE p.escola_id = ? AND p.ativo = 1 ORDER BY p.nome LIMIT 8`,
-    [escolaId]
-  );
-
-  const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-  const agoraMin = agora.getHours() * 60 + agora.getMinutes();
-
-  return profs.map((p, i) => {
-    const decorridos = 5 + ((i * 13) % 35); // cada aula começou há 5–40 minutos
-    const duracao = i % 3 === 0 ? 90 : 45;
-    const inicio = Math.max(0, agoraMin - decorridos);
-    return {
-      ...p,
-      disciplina_nome: p.disciplina_nome || 'Matemática',
-      turma_nome: p.turma_nome || '10ºA',
-      sala: `S${3 + i * 2}B${(i % 3) + 1}`, // sala 3+2i do bloco 1, 2 ou 3
-      hora_inicio: hhmm(inicio),
-      hora_fim: hhmm(Math.min(Math.max(inicio + duracao, agoraMin + 1), 23 * 60 + 59)),
-      tem_falta: i === 2 || i === 5 ? 1 : 0
-    };
-  });
-}
-
 router.get('/', async (req, res, next) => {
   try {
     const escolaId = req.escolaId;
@@ -70,7 +38,7 @@ router.get('/', async (req, res, next) => {
     const [porMes] = await pool.query(
       `SELECT MONTH(data_falta) AS mes, COUNT(*) AS total
        FROM faltas
-       WHERE escola_id = ? AND YEAR(data_falta) = YEAR(CURDATE())
+       WHERE escola_id = ? AND tipo = 'falta' AND YEAR(data_falta) = YEAR(CURDATE())
        GROUP BY mes`,
       [escolaId]
     );
@@ -89,16 +57,7 @@ router.get('/', async (req, res, next) => {
     // Professores com aula a decorrer neste momento, segundo o horário
     const agora = new Date();
     const atual = await aulasAgora(escolaId, agora);
-    const diaAtualKey = atual.diaKey;
-    const horaAtual = atual.hora;
-    let { aulas, proximaAula } = atual;
-
-    // Pré-visualização com dados fictícios (/?demo=1): nada é gravado na base de dados
-    const demo = req.query.demo === '1';
-    if (demo) {
-      aulas = await aulasDemo(escolaId, agora);
-      proximaAula = null;
-    }
+    const { aulas, proximaAula, diaKey: diaAtualKey, hora: horaAtual } = atual;
 
     calcularProgresso(aulas, agora);
     // Bloco de cada sala ("S3B1" -> "Bloco 1"), para o filtro por bloco
@@ -118,10 +77,7 @@ router.get('/', async (req, res, next) => {
       blocos: blocosDasAulas(aulas),
       haSemBloco: aulas.some((a) => !a.bloco),
       proximaAula,
-      momentoAtual: diaAtualKey || demo
-        ? `${labelDia(diaAtualKey || 'segunda')}, ${horaAtual.slice(0, 5)}`
-        : 'Fim de semana — sem aulas',
-      demo,
+      momentoAtual: diaAtualKey ? `${labelDia(diaAtualKey)}, ${horaAtual.slice(0, 5)}` : 'Fim de semana — sem aulas',
       success: req.query.success
     });
   } catch (err) {

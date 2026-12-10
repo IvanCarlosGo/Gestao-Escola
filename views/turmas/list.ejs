@@ -8,7 +8,7 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-people-group', pageSubtitle: 'Gere as turmas da escola e consulta quantos professores e aulas cada uma tem.' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'fa-people-group', pageSubtitle: 'As turmas e as disciplinas da escola. Os professores e as aulas de cada uma vêm do horário.' }) %>
 
       <main class="content-body">
 
@@ -19,59 +19,87 @@
           <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
-        <div class="page-toolbar">
-          <div class="page-subtitle">Total: <%= turmas.length %> turma(s)</div>
-          <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nova Turma</a><% } %>
-        </div>
+        <div class="panel-grid turmas-disciplinas">
 
-        <% if (turmas.length === 0) { %>
-          <div class="table-wrap">
-            <div class="empty-state">
-              <i class="fa-solid fa-people-group"></i>
-              <p>Ainda não existem turmas registadas.</p>
-              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Adicionar Turma</a><% } %>
+          <!-- TURMAS -->
+          <section class="card">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-people-group"></i> Turmas <span class="badge badge-neutral"><%= turmas.length %></span></h3>
+              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Nova turma</a><% } %>
             </div>
-          </div>
-        <% } else { %>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Turma</th>
-                  <th>Ano letivo</th>
-                  <th>Professores</th>
-                  <th>Aulas na grelha</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <% turmas.forEach(t => { %>
-                  <tr>
-                    <td class="cell-name"><%= t.nome %></td>
-                    <td class="cell-muted"><%= t.ano_letivo %></td>
-                    <td><span class="badge badge-neutral"><%= t.total_professores %></span></td>
-                    <td><span class="badge badge-muted"><%= t.total_aulas %></span></td>
-                    <td>
-                      <% if (ehAdmin) { %>
-                      <div class="actions-cell">
-                        <a href="/turmas/<%= t.id %>/editar" class="btn btn-outline btn-sm" title="Editar">
-                          <i class="fa-solid fa-pen"></i>
-                        </a>
-                        <form action="/turmas/<%= t.id %>?_method=DELETE" method="POST" data-confirm="Eliminar esta turma?">
-                          <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar">
-                            <i class="fa-solid fa-trash"></i>
-                          </button>
-                        </form>
-                      </div>
-                      <% } %>
-                    </td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-        <% } %>
+            <% if (turmas.length === 0) { %>
+              <div class="empty-state">
+                <i class="fa-solid fa-people-group"></i>
+                <p>Ainda não existem turmas. Crie-as aqui ou importe o horário.</p>
+              </div>
+            <% } else { %>
+              <div class="table-scroll">
+                <table class="table-compact">
+                  <thead><tr><th>Turma</th><th>Professores</th><th>Aulas</th><th></th></tr></thead>
+                  <tbody>
+                    <% turmas.forEach(t => { %>
+                      <tr>
+                        <td class="cell-name"><a href="/horarios?turma_id=<%= t.id %>" title="Ver o horário"><%= t.nome %></a></td>
+                        <td><span class="badge badge-neutral"><%= t.total_professores %></span></td>
+                        <td><span class="badge badge-muted"><%= t.total_aulas %></span></td>
+                        <td>
+                          <% if (ehAdmin) { %>
+                          <div class="actions-cell">
+                            <a href="/turmas/<%= t.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <form action="/turmas/<%= t.id %>?_method=DELETE" method="POST" data-confirm="Eliminar a turma <%= t.nome %>? As aulas dela também são apagadas.">
+                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                          </div>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
 
+          <!-- DISCIPLINAS -->
+          <section class="card" id="disciplinas">
+            <div class="card-header">
+              <h3><i class="fa-solid fa-book-open"></i> Disciplinas <span class="badge badge-neutral"><%= disciplinas.length %></span></h3>
+              <% if (ehAdmin) { %><a href="/disciplinas/novo" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Nova disciplina</a><% } %>
+            </div>
+            <% if (disciplinas.length === 0) { %>
+              <div class="empty-state">
+                <i class="fa-solid fa-book-open"></i>
+                <p>Ainda não existem disciplinas. Crie-as aqui ou importe o horário.</p>
+              </div>
+            <% } else { %>
+              <div class="table-scroll">
+                <table class="table-compact">
+                  <thead><tr><th>Disciplina</th><th>Professores</th><th>Aulas</th><th></th></tr></thead>
+                  <tbody>
+                    <% disciplinas.forEach(d => { %>
+                      <tr>
+                        <td class="cell-name"><%= d.nome %></td>
+                        <td><span class="badge badge-neutral"><%= d.total_professores %></span></td>
+                        <td><span class="badge badge-muted"><%= d.total_aulas %></span></td>
+                        <td>
+                          <% if (ehAdmin) { %>
+                          <div class="actions-cell">
+                            <a href="/disciplinas/<%= d.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <form action="/disciplinas/<%= d.id %>?_method=DELETE" method="POST" data-confirm="Eliminar a disciplina <%= d.nome %>? As aulas dela também são apagadas.">
+                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                          </div>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+
+        </div>
       </main>
     </div>
   </div>

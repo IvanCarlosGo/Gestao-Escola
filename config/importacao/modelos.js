@@ -1,6 +1,6 @@
 // Ficheiros-modelo (.xlsx) para importar professores e horários, já com as listas da escola
 const ExcelJS = require('exceljs');
-const { DIAS_SEMANA, letivos, temposDaEscola } = require('../horarioSlots');
+const { letivos, temposDaEscola } = require('../horarioSlots');
 const { catalogoEscola } = require('./comum');
 const { COR_PADRAO } = require('../cores');
 const { MARCA } = require('../marca');
@@ -181,7 +181,6 @@ async function gerarModelo(escolaId, tipo, corEscola) {
   if (tipo === 'horarios') return gerarModeloGrelha(escolaId, corEscola);
   const cor = corEscola || COR_PADRAO;
   const cat = await catalogoEscola(escolaId);
-  const SLOTS_LETIVOS = letivos(await temposDaEscola(escolaId));
   const ordenar = (arr) => [...arr].sort((a, b) => a.localeCompare(b, 'pt'));
   const wb = new ExcelJS.Workbook();
   wb.creator = MARCA.nome;
@@ -217,52 +216,6 @@ async function gerarModelo(escolaId, tipo, corEscola) {
       { titulo: 'Disciplinas da escola', valores: ordenar(cat.disciplinas.map((d) => d.nome)) },
       { titulo: 'Turmas da escola', valores: ordenar(cat.turmas.map((t) => t.nome)) }
     ]);
-  } else {
-    // Modelo em lista (uma linha por aula): continua a ser aceite na importação
-    const f = wb.addWorksheet('Horários');
-    f.columns = [
-      { header: 'Turma *', key: 'turma', width: 16 },
-      { header: 'Dia *', key: 'dia', width: 14 },
-      { header: 'Início *', key: 'inicio', width: 10 },
-      { header: 'Fim', key: 'fim', width: 10 },
-      { header: 'Disciplina *', key: 'disciplina', width: 28 },
-      { header: 'Professor *', key: 'professor', width: 32 },
-      { header: 'Sala', key: 'sala', width: 14 }
-    ];
-    estilizarCabecalho(f, cor);
-    f.getColumn('inicio').numFmt = '@';
-    f.getColumn('fim').numFmt = '@';
-
-    folhaInstrucoes(wb, 'Importar horários', [
-      'Preencha a folha "Horários": uma linha por aula (um bloco, ou vários blocos seguidos).',
-      '',
-      'Colunas:',
-      '• Turma — ex.: 10ºA ou 11º ASIBD1.',
-      '• Dia — Segunda a Sexta (escolha na lista).',
-      `• Início — hora de início, ex.: 07:30. Blocos da escola: ${SLOTS_LETIVOS.map((s) => `${s.inicio}–${s.fim}`).join(', ')}.`,
-      '• Fim — opcional: se ficar vazio, a aula ocupa um bloco. Para uma aula de 2 blocos, indique o fim do 2.º bloco.',
-      '• Disciplina e Professor — escolha na lista ou escreva o nome. Se houver dois professores com o mesmo nome, use o email.',
-      '• Sala — opcional.',
-      '',
-      'Dicas:',
-      '• Importe primeiro os professores (modelo de professores) e depois os horários.',
-      '• O site verifica conflitos: a mesma turma, professor ou sala em duas aulas ao mesmo tempo.',
-      '• Pode escolher "substituir o horário das turmas do ficheiro" para refazer o horário de uma turma do zero.',
-      '• Antes de gravar, o site mostra uma pré-visualização com os erros de cada linha.'
-    ]);
-    const intervalos = folhaListas(wb, [
-      { titulo: 'Turmas da escola', valores: ordenar(cat.turmas.map((t) => t.nome)) },
-      { titulo: 'Disciplinas da escola', valores: ordenar(cat.disciplinas.map((d) => d.nome)) },
-      { titulo: 'Professores da escola', valores: ordenar(cat.professores.map((p) => p.nome)) }
-    ]);
-
-    listaPendente(f, 'B', `"${DIAS_SEMANA.map((d) => d.label.replace('-feira', '')).join(',')}"`,
-      { titulo: 'Dia inválido', erro: 'Escolha um dia de Segunda a Sexta.' });
-    listaPendente(f, 'C', `"${SLOTS_LETIVOS.map((s) => s.inicio).join(',')}"`, { livre: true });
-    listaPendente(f, 'D', `"${[...new Set(SLOTS_LETIVOS.map((s) => s.fim))].join(',')}"`, { livre: true });
-    if (intervalos['Turmas da escola']) listaPendente(f, 'A', intervalos['Turmas da escola'], { livre: true });
-    if (intervalos['Disciplinas da escola']) listaPendente(f, 'E', intervalos['Disciplinas da escola'], { livre: true });
-    if (intervalos['Professores da escola']) listaPendente(f, 'F', intervalos['Professores da escola'], { livre: true });
   }
 
   // Ordem das folhas: dados (a preencher), Instruções, Listas

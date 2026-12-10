@@ -68,23 +68,12 @@
               </div>
 
               <div class="form-group full">
-                <label>Disciplina(s) lecionada(s)</label>
+                <label>Disciplina(s) lecionada(s) <span class="hint">(as turmas vêm do horário)</span></label>
                 <div class="chip-grid">
                   <% disciplinas.forEach(d => { %>
                     <input type="checkbox" class="chip-checkbox" id="disc-<%= d.id %>" name="disciplinas" value="<%= d.id %>"
                       <%= selecionadas.disciplinas.map(String).includes(String(d.id)) ? 'checked' : '' %>>
                     <label for="disc-<%= d.id %>"><%= d.nome %></label>
-                  <% }) %>
-                </div>
-              </div>
-
-              <div class="form-group full">
-                <label>Turma(s) atribuída(s) <span class="hint">(opcional)</span></label>
-                <div class="chip-grid">
-                  <% turmas.forEach(t => { %>
-                    <input type="checkbox" class="chip-checkbox" id="turma-<%= t.id %>" name="turmas" value="<%= t.id %>"
-                      <%= selecionadas.turmas.map(String).includes(String(t.id)) ? 'checked' : '' %>>
-                    <label for="turma-<%= t.id %>"><%= t.nome %></label>
                   <% }) %>
                 </div>
               </div>

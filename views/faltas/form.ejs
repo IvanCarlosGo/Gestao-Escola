@@ -4,6 +4,14 @@
   <%- include('../partials/head') %>
 </head>
 <body>
+  <%
+    // Formulário único para registar (nova) e editar uma falta
+    const nova = !falta.id;
+    const deLote = !nova && Boolean(falta.lote);
+    const hhmm = (h) => String(h || '').slice(0, 5);
+    const origem = falta.origem || 'aula';
+    const aulasMarcadas = [].concat(falta.horario_ids || []).map(String);
+  %>
   <div class="app-layout">
     <%- include('../partials/sidebar') %>
 
@@ -11,15 +19,14 @@
       <%- include('../partials/topbar', { hidePageHeader: true }) %>
 
       <main class="content-body">
-        <% const deLote = !!falta.lote; %>
 
         <div class="form-card modal-like">
           <div class="modal-header">
-            <h3>Editar Falta</h3>
+            <h3><%= nova ? 'Registar falta' : 'Editar falta' %></h3>
             <a href="/faltas" class="modal-close" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></a>
           </div>
 
-          <form method="POST" action="/faltas/<%= falta.id %>?_method=PUT" enctype="multipart/form-data" class="modal-body">
+          <form method="POST" action="<%= nova ? '/faltas' : '/faltas/' + falta.id + '?_method=PUT' %>" enctype="multipart/form-data" class="modal-body" id="formFalta">
 
             <% if (error) { %>
               <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
@@ -32,23 +39,90 @@
               </div>
             <% } %>
 
-            <div class="form-group">
-              <label>Professor <span class="req">*</span></label>
-              <select name="professor_id" required data-pesquisa="Escreva o nome do professor…">
-                <option value="">Selecione o professor</option>
-                <% professores.forEach(p => { %>
-                  <option value="<%= p.id %>" <%= String(falta.professor_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>
-                <% }) %>
-              </select>
+            <% if (nova) { %>
+              <div class="form-group">
+                <label>Falta a <span class="req">*</span></label>
+                <select name="origem" id="origemFalta" required>
+                  <option value="aula" <%= origem === 'aula' ? 'selected' : '' %>>Aula(s)</option>
+                  <% Object.entries(origensFalta).forEach(([chave, o]) => { %>
+                    <option value="<%= chave %>" <%= origem === chave ? 'selected' : '' %>>
+                      <%= o.nome %> (<%= o.tempos === faltasPorDia ? '1 dia' : o.tempos + ' tempos' %>)
+                    </option>
+                  <% }) %>
+                </select>
+              </div>
+            <% } %>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Professor <span class="req">*</span></label>
+                <select name="professor_id" id="faltaProfessor" required data-pesquisa="Escreva o nome do professor…">
+                  <option value="">Selecione o professor</option>
+                  <% professores.filter(p => p.ativo || String(falta.professor_id) === String(p.id)).forEach(p => { %>
+                    <option value="<%= p.id %>" <%= String(falta.professor_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Data <span class="req">*</span></label>
+                <input type="date" name="data_falta" id="faltaData" value="<%= falta.data_falta || '' %>" required>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label>Data da Falta <span class="req">*</span></label>
-              <input type="date" name="data_falta" value="<%= falta.data_falta || '' %>" required>
-            </div>
+            <% if (nova) { %>
+              <%# Falta a aulas: escolhem-se as aulas do professor nesse dia (do horário) %>
+              <div class="form-group" id="blocoAulas" <%= origem === 'aula' ? '' : 'hidden' %>>
+                <label>Aula(s) a que faltou</label>
+                <div class="aulas-do-dia" id="aulasDoDia" data-marcadas="<%= JSON.stringify(aulasMarcadas) %>">
+                  <span class="field-hint">Escolha o professor e a data para ver as aulas desse dia.</span>
+                </div>
+                <details class="more-details" id="horaManual" <%= falta.hora_inicio ? 'open' : '' %>>
+                  <summary>A aula não está no horário? Indique a hora</summary>
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label>Hora de início</label>
+                      <input type="time" name="hora_inicio" value="<%= hhmm(falta.hora_inicio) %>">
+                    </div>
+                    <div class="form-group">
+                      <label>Hora de fim</label>
+                      <input type="time" name="hora_fim" value="<%= hhmm(falta.hora_fim) %>">
+                    </div>
+                  </div>
+                </details>
+              </div>
+            <% } %>
+
+            <% if (!deLote) { %>
+              <div class="form-group" id="blocoTipo" <%= origem === 'aula' ? '' : 'hidden' %>>
+                <label>Tipo</label>
+                <div class="radio-row">
+                  <label class="radio-option danger">
+                    <input type="radio" name="tipo" value="falta" <%= falta.tipo !== 'atraso' ? 'checked' : '' %>>
+                    <span class="radio-mark"></span> Falta
+                  </label>
+                  <label class="radio-option">
+                    <input type="radio" name="tipo" value="atraso" <%= falta.tipo === 'atraso' ? 'checked' : '' %>>
+                    <span class="radio-mark"></span> Atraso <span class="hint">(não conta como falta)</span>
+                  </label>
+                </div>
+              </div>
+            <% } %>
+
+            <% if (!nova && !deLote) { %>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label>Hora de início</label>
+                  <input type="time" name="hora_inicio" value="<%= hhmm(falta.hora_inicio) %>">
+                </div>
+                <div class="form-group">
+                  <label>Hora de fim</label>
+                  <input type="time" name="hora_fim" value="<%= hhmm(falta.hora_fim) %>">
+                </div>
+              </div>
+            <% } %>
 
             <div class="form-group">
-              <label>Motivo</label>
+              <label>Motivo <span class="hint">(se já for conhecido)</span></label>
               <select name="motivo">
                 <option value="">—</option>
                 <% if (falta.motivo && !motivosFalta.includes(falta.motivo)) { %>
@@ -60,14 +134,21 @@
               </select>
             </div>
 
+            <% if (!deLote) { %>
+              <div class="form-group" id="blocoSubstituto" <%= origem === 'aula' ? '' : 'hidden' %>>
+                <label>Professor substituto <span class="hint">(opcional)</span></label>
+                <input type="text" name="substituto" value="<%= falta.substituto || '' %>" placeholder="Nome do substituto" maxlength="150">
+              </div>
+            <% } %>
+
             <div class="form-group">
-              <label>Observações (opcional)</label>
-              <textarea name="observacoes" maxlength="500" rows="3" placeholder="Atestado médico anexado." data-counter="formObsCounter"><%= falta.observacoes || '' %></textarea>
-              <span class="char-counter" id="formObsCounter">0/500</span>
+              <label>Observações <span class="hint">(opcional)</span></label>
+              <textarea name="observacoes" maxlength="500" rows="3" placeholder="Ex: atestado médico entregue na secretaria." data-counter="obsCounter"><%= falta.observacoes || '' %></textarea>
+              <span class="char-counter" id="obsCounter">0/500</span>
             </div>
 
             <div class="form-group">
-              <label>Anexo da justificação <span class="hint">(PDF, JPG ou PNG, até 5 MB)</span></label>
+              <label>Anexo da justificação <span class="hint">(opcional · PDF, JPG ou PNG, até 5 MB)</span></label>
               <% if (falta.anexo) { %>
                 <div class="anexo-atual">
                   <a href="/faltas/<%= falta.id %>/anexo" target="_blank" rel="noopener" class="anexo-link">
@@ -93,36 +174,11 @@
               </label>
             </div>
 
-            <% if (!deLote) { %>
-            <details class="more-details" <%= falta.hora_inicio || falta.substituto || falta.tipo === 'atraso' ? 'open' : '' %>>
-              <summary>Mais detalhes (tipo, horário, substituto)</summary>
-              <div class="form-grid">
-                <div class="form-group">
-                  <label>Tipo</label>
-                  <select name="tipo">
-                    <option value="falta" <%= falta.tipo === 'falta' || !falta.tipo ? 'selected' : '' %>>Falta</option>
-                    <option value="atraso" <%= falta.tipo === 'atraso' ? 'selected' : '' %>>Atraso</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>Professor substituto</label>
-                  <input type="text" name="substituto" value="<%= falta.substituto || '' %>" placeholder="Nome do substituto">
-                </div>
-                <div class="form-group">
-                  <label>Hora de início</label>
-                  <input type="time" name="hora_inicio" value="<%= falta.hora_inicio || '' %>">
-                </div>
-                <div class="form-group">
-                  <label>Hora de fim</label>
-                  <input type="time" name="hora_fim" value="<%= falta.hora_fim || '' %>">
-                </div>
-              </div>
-            </details>
-            <% } %>
-
             <div class="modal-actions">
               <a href="/faltas" class="btn btn-outline">Cancelar</a>
-              <button type="submit" class="btn btn-primary">Guardar</button>
+              <button type="submit" class="btn btn-primary">
+                <% if (nova) { %><i class="fa-solid fa-plus"></i> Registar<% } else { %>Guardar<% } %>
+              </button>
             </div>
           </form>
         </div>
@@ -130,6 +186,66 @@
       </main>
     </div>
   </div>
+  <% if (nova) { %>
+  <script>
+    (() => {
+      const origem = document.getElementById('origemFalta');
+      const blocos = ['blocoAulas', 'blocoTipo', 'blocoSubstituto'].map((id) => document.getElementById(id));
+      const professor = document.getElementById('faltaProfessor');
+      const data = document.getElementById('faltaData');
+      const lista = document.getElementById('aulasDoDia');
+      const horaManual = document.getElementById('horaManual');
+      let marcadas = new Set(JSON.parse(lista.dataset.marcadas || '[]'));
+
+      // Horas, tipo e substituto só fazem sentido nas faltas a aulas
+      const atualizarOrigem = () => blocos.forEach((b) => { b.hidden = origem.value !== 'aula'; });
+      origem.addEventListener('change', atualizarOrigem);
+      atualizarOrigem();
+
+      const aviso = (texto) => {
+        lista.innerHTML = '';
+        const s = document.createElement('span');
+        s.className = 'field-hint';
+        s.textContent = texto;
+        lista.appendChild(s);
+      };
+
+      // Aulas do professor nesse dia, segundo o horário
+      async function carregarAulas() {
+        if (!professor.value || !data.value) return aviso('Escolha o professor e a data para ver as aulas desse dia.');
+        aviso('A carregar as aulas…');
+        try {
+          const r = await fetch(`/faltas/aulas?professor_id=${encodeURIComponent(professor.value)}&data=${encodeURIComponent(data.value)}`);
+          const aulas = await r.json();
+          if (!aulas.length) {
+            aviso('Este professor não tem aulas no horário nesse dia. Indique a hora abaixo, se for o caso.');
+            horaManual.open = true;
+            return;
+          }
+          lista.innerHTML = '';
+          aulas.forEach((a) => {
+            const l = document.createElement('label');
+            l.className = 'aula-opcao' + (a.registada ? ' aula-registada' : '');
+            const c = document.createElement('input');
+            Object.assign(c, { type: 'checkbox', name: 'horario_ids', value: a.id, checked: marcadas.has(String(a.id)), disabled: a.registada });
+            c.addEventListener('change', () => { if (c.checked) marcadas.add(String(a.id)); else marcadas.delete(String(a.id)); });
+            const t = document.createElement('span');
+            t.innerHTML = '<strong></strong> <span></span>';
+            t.firstChild.textContent = `${a.inicio}–${a.fim}`;
+            t.lastChild.textContent = `${a.disciplina} · ${a.turma}${a.sala ? ' · ' + a.sala : ''}${a.registada ? ' (já registada)' : ''}`;
+            l.append(c, t);
+            lista.appendChild(l);
+          });
+        } catch {
+          aviso('Não foi possível carregar as aulas. Indique a hora abaixo.');
+        }
+      }
+      professor.addEventListener('change', () => { marcadas = new Set(); carregarAulas(); });
+      data.addEventListener('change', () => { marcadas = new Set(); carregarAulas(); });
+      carregarAulas();
+    })();
+  </script>
+  <% } %>
   <%- include('../partials/scripts') %>
 </body>
 </html>

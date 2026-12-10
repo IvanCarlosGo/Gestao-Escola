@@ -5,7 +5,7 @@ const path = require('path');
 const methodOverride = require('method-override');
 
 const { waitForDatabase } = require('./config/db');
-const { iniciais, avatarCor, MOTIVOS_FALTA, dataCurta, dataNumerica } = require('./config/ui');
+const { iniciais, avatarCor, MOTIVOS_FALTA, dataCurta, dataNumerica, anoLetivoAtual } = require('./config/ui');
 const { carregarUtilizador, exigirLogin, verificarPermissao, prepararUtilizadores } = require('./config/auth');
 const { migrar } = require('./config/migracoes');
 const { MARCA } = require('./config/marca');
@@ -63,6 +63,7 @@ app.use((req, res, next) => {
   res.locals.avatarCor = avatarCor;
   res.locals.motivosFalta = MOTIVOS_FALTA;
   res.locals.dataCurta = dataCurta;
+  res.locals.anoLetivoAtual = anoLetivoAtual;
   res.locals.dataNumerica = dataNumerica;
   res.locals.marca = MARCA;
   // Regra: 5 faltas (tempos) = 1 dia de falta

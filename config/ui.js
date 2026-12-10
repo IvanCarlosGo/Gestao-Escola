@@ -35,7 +35,7 @@ function diasUteisMes(hoje = new Date()) {
 const ANOS_ESCOLARES = ['7', '8', '9', '10', '11', '12'];
 const LETRAS_TURMA = 'ABCDEFGHIJKL'.split('');
 // "+" junta turmas na mesma aula (ex.: CR+EE)
-const NOME_TURMA_VALIDO = /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 +-]{0,19}$/;
+const NOME_TURMA_VALIDO = /^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9 -]{0,19}$/;
 
 // "10ºA" -> { ano: '10', letra: 'A' }; "10º ASIBD1" -> { ano: '10', letra: 'ASIBD1' }; "11º CR+EE" -> { ano: '11', letra: 'CR+EE' }
 // Nomes sem ano no início devolvem { ano: null, letra: null }
@@ -55,8 +55,6 @@ function nomeTurma(ano, letra) {
 
 // ---------- Turmas juntas ("11º CR+EE": o 11º CR e o 11º EE na mesma aula) ----------
 
-const chaveTurma = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-
 // "11º CR+EE", "11º CR + EE", "11º CR+11º EE" -> ['11º CR', '11º EE']; turma normal -> [nome]
 function componentesTurma(nome) {
   const texto = String(nome || '').trim();
@@ -70,21 +68,7 @@ function componentesTurma(nome) {
   });
 }
 
-// ['11º CR', '11º EE'] -> "11º CR+EE" (com anos diferentes: "11º CR+12º EE")
-function nomeTurmaJunta(componentes) {
-  const ps = componentes.map(partesTurma);
-  if (ps.every((p) => p.ano && p.ano === ps[0].ano)) return `${ps[0].ano}º ${ps.map((p) => p.letra).join('+')}`;
-  return componentes.join('+');
-}
-
 const ehTurmaJunta = (nome) => componentesTurma(nome).length > 1;
-
-// Duas turmas partilham alunos? (a mesma, uma junta que inclui a outra, ou duas juntas com uma turma em comum)
-function turmasCruzam(nomeA, nomeB) {
-  const a = componentesTurma(nomeA).map(chaveTurma);
-  const b = componentesTurma(nomeB).map(chaveTurma);
-  return a.some((x) => b.includes(x));
-}
 
 // "2025-09-22" -> "22 Set 2025"
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -109,9 +93,15 @@ function ordenarPorNome(lista, campo = 'nome') {
   return lista.sort((a, b) => COLLATOR_PT.compare(String(a[campo] || '').trim(), String(b[campo] || '').trim()));
 }
 
+// Ano letivo em curso: começa em setembro ("2026/2027" de set/2026 a ago/2027)
+function anoLetivoAtual(data = new Date()) {
+  const ano = data.getFullYear();
+  return data.getMonth() >= 8 ? `${ano}/${ano + 1}` : `${ano - 1}/${ano}`;
+}
+
 module.exports = {
-  ordenarPorNome,
+  ordenarPorNome, anoLetivoAtual,
   iniciais, avatarCor, MOTIVOS_FALTA, diasUteisMes, dataCurta, dataNumerica,
   ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma,
-  componentesTurma, nomeTurmaJunta, ehTurmaJunta, turmasCruzam
+  componentesTurma, ehTurmaJunta
 };

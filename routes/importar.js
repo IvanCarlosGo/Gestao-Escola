@@ -104,8 +104,8 @@ router.get('/', async (req, res, next) => {
 });
 
 // MODELOS .xlsx (já com as disciplinas, turmas e professores da escola).
-// "horarios" é o horário em grelha por professor; "horarios-lista" é o modelo antigo, uma linha por aula
-const MODELOS = ['professores', 'horarios', 'horarios-lista'];
+// "horarios" é o horário em grelha por professor
+const MODELOS = ['professores', 'horarios'];
 router.get('/modelo/:tipo', async (req, res, next) => {
   try {
     if (!MODELOS.includes(req.params.tipo)) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });

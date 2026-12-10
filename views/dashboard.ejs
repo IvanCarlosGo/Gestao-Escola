@@ -8,7 +8,10 @@
     <%- include('partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('partials/topbar', { pageSubtitle: 'Bem-vindo! Aqui pode visualizar o resumo das faltas dos professores.' }) %>
+      <%- include('partials/topbar', {
+        pageSubtitle: 'Resumo da assiduidade dos professores e das aulas a decorrer agora.',
+        pageAction: '<a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Registar falta</a>'
+      }) %>
 
       <main class="content-body">
 
@@ -39,19 +42,12 @@
             <div>
               <div class="kpi-label">Taxa de Assiduidade</div>
               <div class="kpi-value"><%= stats.taxaAssiduidade %>%</div>
-              <a href="/relatorios" class="kpi-link">Ver relatório <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="/faltas" class="kpi-link">Ver registos <i class="fa-solid fa-arrow-right"></i></a>
             </div>
           </div>
         </div>
 
         <div class="card now-card">
-          <% if (demo) { %>
-            <div class="demo-banner">
-              <i class="fa-solid fa-flask"></i>
-              <span><strong>Dados de demonstração</strong> — esta lista é fictícia e serve só para pré-visualizar. Nada foi gravado.</span>
-              <a href="/" class="link">Ver dados reais</a>
-            </div>
-          <% } %>
           <div class="card-header">
             <h3>
               <span class="live-dot" aria-hidden="true"></span>
@@ -138,23 +134,6 @@
               <div class="chart-box"><canvas id="chartFaltas"></canvas></div>
             </div>
 
-            <div class="card">
-              <div class="card-header"><h3>Ações rápidas</h3></div>
-              <div class="quick-grid">
-                <a href="/faltas" class="quick-card">
-                  <span class="quick-icon solid"><i class="fa-regular fa-clock"></i></span>
-                  <span><strong>Registos de Faltas</strong><small>Consultar todas as faltas</small></span>
-                </a>
-                <a href="/professores" class="quick-card">
-                  <span class="quick-icon"><i class="fa-solid fa-user"></i></span>
-                  <span><strong>Ver Professores</strong><small>Lista completa de professores</small></span>
-                </a>
-                <a href="/relatorios" class="quick-card">
-                  <span class="quick-icon"><i class="fa-regular fa-file-lines"></i></span>
-                  <span><strong>Gerar Relatório</strong><small>Exportar dados de faltas</small></span>
-                </a>
-              </div>
-            </div>
           </div>
 
           <div class="card">

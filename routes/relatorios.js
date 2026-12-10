@@ -23,13 +23,16 @@ const isoData = (d) => (d instanceof Date
 
 const dataPt = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 
-// Filtros partilhados pelo PDF e pelo CSV (período, professor, estado); soFaltas deixa os atrasos de fora
+// Filtros partilhados pelo PDF e pelo CSV — os mesmos dos Registos de Faltas (período, professor, tipo, origem, estado);
+// soFaltas deixa os atrasos de fora
 async function obterFaltasFiltradas(escolaId, query, { soFaltas = false } = {}) {
-  const { data_inicio, data_fim, professor_id, estado } = query;
+  const { data_inicio, data_fim, professor_id, tipo } = query;
+  const estado = query.estado || query.status;
   const origem = origemRelatorio(query);
   let where = ' WHERE f.escola_id = ? ';
   const params = [escolaId];
   if (soFaltas) where += " AND f.tipo = 'falta' ";
+  else if (tipo === 'falta' || tipo === 'atraso') { where += ' AND f.tipo = ? '; params.push(tipo); }
   if (data_inicio) { where += ' AND f.data_falta >= ? '; params.push(data_inicio); }
   if (data_fim) { where += ' AND f.data_falta <= ? '; params.push(data_fim); }
   if (professor_id) { where += ' AND f.professor_id = ? '; params.push(professor_id); }
@@ -62,48 +65,8 @@ function sufixoFicheiro(query) {
   return `_${versaoRelatorio(query)}${origem ? `_${origem}` : ''}${partes.length ? `_${partes.join('_a_')}` : ''}`;
 }
 
-router.get('/', async (req, res, next) => {
-  try {
-    const e = req.escolaId;
-    const [[resumo]] = await pool.query(`
-      SELECT
-        (SELECT COUNT(*) FROM professores WHERE escola_id = ? AND ativo = 1) AS totalProfessores,
-        (SELECT COUNT(*) FROM turmas WHERE escola_id = ?) AS totalTurmas,
-        (SELECT COUNT(*) FROM disciplinas WHERE escola_id = ?) AS totalDisciplinas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta') AS totalFaltas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta' AND justificada = 1) AS totalJustificadas,
-        (SELECT COUNT(*) FROM faltas WHERE escola_id = ? AND tipo = 'falta' AND YEAR(data_falta) = YEAR(CURDATE())) AS totalFaltasAno
-    `, [e, e, e, e, e, e]);
-
-    const [porDisciplina] = await pool.query(`
-      SELECT d.nome, COUNT(f.id) AS total
-      FROM disciplinas d
-      LEFT JOIN professor_disciplinas pd ON pd.disciplina_id = d.id
-      LEFT JOIN faltas f ON f.professor_id = pd.professor_id
-      WHERE d.escola_id = ?
-      GROUP BY d.id
-      ORDER BY total DESC
-      LIMIT 8
-    `, [e]);
-
-    const [professores] = await pool.query('SELECT id, nome FROM professores WHERE escola_id = ? ORDER BY nome ASC', [e]);
-
-    const taxaJustificacao = resumo.totalFaltas > 0
-      ? Math.round((resumo.totalJustificadas / resumo.totalFaltas) * 100)
-      : 0;
-
-    res.render('relatorios', {
-      pageTitle: 'Relatórios',
-      activePage: 'relatorios',
-      resumo,
-      porDisciplina,
-      professores,
-      taxaJustificacao
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+// A página de relatórios passou para os Registos de Faltas (os mesmos filtros, com Exportar)
+router.get('/', (req, res) => res.redirect('/faltas'));
 
 // EXPORTAR CSV (abre no Excel: separador ";" e BOM UTF-8 para os acentos)
 router.get('/exportar.csv', async (req, res, next) => {

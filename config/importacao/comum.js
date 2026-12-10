@@ -1,6 +1,6 @@
 // Utilidades partilhadas pela importação de professores e de horários
 const { pool } = require('../db');
-const { partesTurma, nomeTurma, componentesTurma, ehTurmaJunta } = require('../ui');
+const { partesTurma, nomeTurma, componentesTurma, ehTurmaJunta, anoLetivoAtual } = require('../ui');
 
 const MAX_LINHAS = 2000;
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -110,7 +110,7 @@ function criarGarantidores(conn, escolaId, contagem) {
     if (!criadas[tipo].has(k)) {
       const [r] = tipo === 'disciplina'
         ? await conn.query('INSERT INTO disciplinas (escola_id, nome) VALUES (?, ?)', [escolaId, ref.nome])
-        : await conn.query("INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, '2025/2026')", [escolaId, ref.nome]);
+        : await conn.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [escolaId, ref.nome, anoLetivoAtual()]);
       criadas[tipo].set(k, r.insertId);
       contagem[tipo === 'disciplina' ? 'disciplinasCriadas' : 'turmasCriadas']++;
     }

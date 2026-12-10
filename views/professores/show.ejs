@@ -65,14 +65,11 @@
           </div>
 
           <div class="tab-nav">
-            <a href="?tab=resumo" class="tab-link <%= tab === 'resumo' ? 'active' : '' %>">Resumo</a>
             <a href="?tab=faltas" class="tab-link <%= tab === 'faltas' ? 'active' : '' %>">Faltas</a>
             <a href="?tab=horario" class="tab-link <%= tab === 'horario' ? 'active' : '' %>">Horário</a>
-            <a href="?tab=disciplinas" class="tab-link <%= tab === 'disciplinas' ? 'active' : '' %>">Disciplinas</a>
-            <a href="?tab=turmas" class="tab-link <%= tab === 'turmas' ? 'active' : '' %>">Turmas</a>
           </div>
 
-          <% if (tab === 'resumo') { %>
+          <% if (tab === 'faltas') { %>
             <div class="mini-stats">
               <div class="mini-stat">
                 <span class="mini-stat-label">Total de Faltas</span>
@@ -95,39 +92,6 @@
               </div>
             </div>
 
-            <div class="card inner-card">
-              <div class="card-header">
-                <h3>Registos de Faltas</h3>
-                <a href="?tab=faltas" class="link">Ver todas <i class="fa-solid fa-arrow-right"></i></a>
-              </div>
-              <% if (faltas.length === 0) { %>
-                <div class="empty-state"><i class="fa-regular fa-calendar-check"></i><p>Sem faltas registadas.</p></div>
-              <% } else { %>
-                <table class="table-compact">
-                  <thead>
-                    <tr><th>Data</th><th>Motivo</th><th>Estado</th></tr>
-                  </thead>
-                  <tbody>
-                    <% faltasAgrupadas.slice(0, 5).forEach(f => { %>
-                      <tr>
-                        <td><%= dataNumerica(f.data_falta) %></td>
-                        <td><%= f.motivo || (f.lote ? nomeOrigem(f.origem) + ' · ' + f.tempos + ' tempos' : (f.tipo === 'atraso' ? 'Atraso' : 'Falta')) %></td>
-                        <td>
-                          <% if (f.justificada) { %>
-                            <span class="badge badge-success">Justificada</span>
-                          <% } else { %>
-                            <span class="badge badge-danger">Não justificada</span>
-                          <% } %>
-                        </td>
-                      </tr>
-                    <% }) %>
-                  </tbody>
-                </table>
-              <% } %>
-            </div>
-          <% } %>
-
-          <% if (tab === 'faltas') { %>
             <div class="card inner-card">
               <div class="card-header">
                 <h3>Histórico de faltas</h3>
@@ -194,10 +158,10 @@
           <% } %>
 
           <% if (tab === 'horario') { %>
-            <% if (ehAdmin && (turmas.length === 0 || disciplinas.length === 0)) { %>
+            <% if (ehAdmin && disciplinas.length === 0) { %>
               <div class="info-box horario-hint">
                 <i class="fa-solid fa-circle-info"></i>
-                <span>Dica: atribua as turmas e disciplinas deste professor em <a href="/professores/<%= professor.id %>/editar"><strong>Editar</strong></a> — assim aparecem primeiro (e são escolhidas automaticamente) ao clicar na grelha.</span>
+                <span>Dica: indique as disciplinas deste professor em <a href="/professores/<%= professor.id %>/editar"><strong>Editar</strong></a> — assim aparecem primeiro (e são escolhidas automaticamente) ao clicar na grelha.</span>
               </div>
             <% } %>
             <div class="inner-grid">
@@ -215,49 +179,6 @@
             </div>
           <% } %>
 
-          <% if (tab === 'disciplinas') { %>
-            <div class="card inner-card">
-              <div class="card-header">
-                <h3>Disciplinas lecionadas</h3>
-                <% if (ehAdmin) { %><a href="/professores/<%= professor.id %>/editar" class="link">Editar</a><% } %>
-              </div>
-              <% if (disciplinas.length === 0) { %>
-                <div class="empty-state"><i class="fa-solid fa-book-open"></i><p>Nenhuma disciplina atribuída.</p></div>
-              <% } else { %>
-                <% disciplinas.forEach(d => { %>
-                  <div class="list-row">
-                    <span class="avatar avatar-sm blue"><i class="fa-solid fa-book-open"></i></span>
-                    <span class="list-row-info">
-                      <strong><%= d.nome %></strong>
-                      <span><%= horarios.filter(h => h.disciplina_id === d.id).length %> aula(s) na grelha</span>
-                    </span>
-                  </div>
-                <% }) %>
-              <% } %>
-            </div>
-          <% } %>
-
-          <% if (tab === 'turmas') { %>
-            <div class="card inner-card">
-              <div class="card-header">
-                <h3>Turmas atribuídas</h3>
-                <% if (ehAdmin) { %><a href="/professores/<%= professor.id %>/editar" class="link">Editar</a><% } %>
-              </div>
-              <% if (turmas.length === 0) { %>
-                <div class="empty-state"><i class="fa-solid fa-people-group"></i><p>Nenhuma turma atribuída.</p></div>
-              <% } else { %>
-                <% turmas.forEach(t => { %>
-                  <div class="list-row">
-                    <span class="avatar avatar-sm indigo"><i class="fa-solid fa-people-group"></i></span>
-                    <span class="list-row-info">
-                      <strong><%= t.nome %></strong>
-                      <span><%= t.ano_letivo %> · <%= horarios.filter(h => h.turmas.some((x) => x.id === t.id)).length %> aula(s)</span>
-                    </span>
-                  </div>
-                <% }) %>
-              <% } %>
-            </div>
-          <% } %>
         </div>
 
       </main>
