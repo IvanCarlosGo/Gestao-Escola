@@ -63,12 +63,14 @@
             <div class="table-responsive">
               <table>
                 <thead>
-                  <tr><th>Professor</th><th>Pág.</th><th>Aulas</th><th>Tempos</th><th>Outras atividades <small class="hint">(não importadas)</small></th></tr>
+                  <% const comFicheiro = leitura.professores.some((p) => p.ficheiro); %>
+                  <tr><th>Professor</th><% if (comFicheiro) { %><th>Ficheiro</th><% } %><th>Pág.</th><th>Aulas</th><th>Tempos</th><th>Outras atividades <small class="hint">(não importadas)</small></th></tr>
                 </thead>
                 <tbody>
                   <% leitura.professores.forEach((p) => { %>
                     <tr>
                       <td><strong><%= p.nome %></strong></td>
+                      <% if (comFicheiro) { %><td class="cell-muted"><%= p.ficheiro %></td><% } %>
                       <td class="cell-muted"><%= p.pagina %></td>
                       <td><%= p.aulas %></td>
                       <td><%= p.tempos %>t</td>

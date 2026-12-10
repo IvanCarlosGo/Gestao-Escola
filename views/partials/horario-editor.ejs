@@ -13,8 +13,10 @@
   ];
   const cor = (a) => paleta[a.disciplina_id % paleta.length];
   const hhmm = (h) => String(h || '').slice(0, 5);
+  // Turmas juntas da aula (as outras turmas que a têm ao mesmo tempo): na grelha da turma, todas menos esta
+  const juntasDaAula = (a) => (a.turmas || []).filter((t) => String(t.id) !== String(porProfessor ? a.turma_id : fixoId)).map((t) => t.id);
   const dadosAula = (a) => JSON.stringify({
-    id: a.id, disciplina_id: a.disciplina_id, professor_id: a.professor_id, turma_id: a.turma_id,
+    id: a.id, disciplina_id: a.disciplina_id, professor_id: a.professor_id, turma_id: a.turma_id, turmas_juntas: juntasDaAula(a),
     dia_semana: a.dia_semana, hora_inicio: hhmm(a.hora_inicio), hora_fim: hhmm(a.hora_fim), sala: a.sala || ''
   });
 %>
@@ -79,24 +81,14 @@
                       </span>
                     <% } %>
                     <% ocupam.forEach(a => { const c = cor(a); %>
-                      <% if (a.deTurmaJunta) { %>
-                        <%# Aula de uma turma junta (ex.: 11º CR+EE) vista na grelha de uma das turmas: edita-se na grelha da turma junta %>
-                        <a href="/horarios?turma_id=<%= a.turma_id %>" class="lesson lesson-junta <%= a.comecaAqui ? '' : 'lesson-cont' %>" title="Aula da turma junta <%= a.turma_nome %> (abrir para editar)"
-                           style="--lesson-bg: <%= c[0] %>; --lesson-border: <%= c[1] %>; --lesson-text: <%= c[2] %>;">
-                          <% if (a.comecaAqui) { %>
-                            <strong><%= a.disciplina_nome %></strong>
-                            <span><%= a.professor_nome %></span>
-                            <span class="lesson-junta-tag"><i class="fa-solid fa-link"></i> <%= a.turma_nome %></span>
-                          <% } else { %>
-                            <span class="lesson-cont-label"><i class="fa-solid fa-arrow-turn-up fa-rotate-90"></i> <%= a.disciplina_nome %> (cont.)</span>
-                          <% } %>
-                        </a>
-                        <% return; } %>
                       <<%- editavel ? 'button type="button"' : 'div' %> class="lesson <%= a.comecaAqui ? '' : 'lesson-cont' %> <%= editavel ? '' : 'lesson-ro' %>" <% if (editavel) { %>data-editar-aula='<%= dadosAula(a) %>'<% } %>
                               style="--lesson-bg: <%= c[0] %>; --lesson-border: <%= c[1] %>; --lesson-text: <%= c[2] %>;">
                         <% if (a.comecaAqui) { %>
                           <strong><%= a.disciplina_nome %></strong>
                           <span><%= porProfessor ? a.turma_nome : a.professor_nome %></span>
+                          <% if (!porProfessor && a.juntasCom && a.juntasCom.length) { %>
+                            <span class="lesson-junta-tag" title="Aula junta: dada ao mesmo tempo a <%= a.turma_nome %>"><i class="fa-solid fa-link"></i> com <%= a.juntasCom.map((t) => t.nome).join(', ') %></span>
+                          <% } %>
                           <% if (a.sala) { %><span class="lesson-room"><i class="fa-solid fa-door-open"></i> <%= a.sala %></span><% } %>
                         <% } else { %>
                           <span class="lesson-cont-label"><i class="fa-solid fa-arrow-turn-up fa-rotate-90"></i> <%= a.disciplina_nome %> (cont.)</span>
@@ -152,6 +144,13 @@
           <span class="field-hint" id="aulaProfessorHint"></span>
         </div>
       <% } %>
+
+      <details class="form-group aula-juntas" id="aulaJuntasBox">
+        <summary><i class="fa-solid fa-link"></i> Juntar com outras turmas <span class="hint" id="aulaJuntasResumo"></span></summary>
+        <span class="field-hint">Para uma aula dada a várias turmas ao mesmo tempo (ex.: 11º CR e 11º EE juntos). Conta como uma só aula do professor.</span>
+        <input type="search" class="aula-juntas-filtro" id="aulaJuntasFiltro" placeholder="Filtrar turmas…" data-sem-pesquisa>
+        <div class="chip-grid aula-juntas-lista" id="aulaJuntas"></div>
+      </details>
 
       <div class="form-grid">
         <div class="form-group">
@@ -309,6 +308,48 @@
       if (fimAtual && !listaFins.includes(fimAtual)) selFim.appendChild(opcao(fimAtual, fimAtual, true));
     }
 
+    // ---- Turmas juntas (checkboxes com as outras turmas) ----
+    const caixaJuntas = document.getElementById('aulaJuntasBox');
+    const listaJuntas = document.getElementById('aulaJuntas');
+    const resumoJuntas = document.getElementById('aulaJuntasResumo');
+    const filtroJuntas = document.getElementById('aulaJuntasFiltro');
+    const fixoId = <%- JSON.stringify(String(fixoId)) %>;
+    function turmaPrincipalAtual() { return modo === 'professor' ? selTurma.value : fixoId; }
+    function atualizarResumoJuntas() {
+      const marcadas = [...listaJuntas.querySelectorAll('input:checked')].map((c) => c.dataset.nome);
+      resumoJuntas.textContent = marcadas.length ? `(${marcadas.join(', ')})` : '';
+    }
+    function preencherJuntas(selecionadas) {
+      const marcadas = new Set((selecionadas || []).map(String));
+      const principal = turmaPrincipalAtual();
+      listaJuntas.innerHTML = '';
+      opcoes.turmas.filter((t) => String(t.id) !== String(principal)).forEach((t) => {
+        const id = `junta-${t.id}`;
+        const c = document.createElement('input');
+        Object.assign(c, { type: 'checkbox', className: 'chip-checkbox', id, name: 'turmas_juntas', value: t.id, checked: marcadas.has(String(t.id)) });
+        c.dataset.nome = t.nome;
+        c.addEventListener('change', atualizarResumoJuntas);
+        const l = document.createElement('label');
+        l.htmlFor = id;
+        l.textContent = t.nome;
+        listaJuntas.append(c, l);
+      });
+      filtroJuntas.value = '';
+      caixaJuntas.open = marcadas.size > 0;
+      atualizarResumoJuntas();
+    }
+    filtroJuntas.addEventListener('input', () => {
+      const f = filtroJuntas.value.trim().toLowerCase();
+      listaJuntas.querySelectorAll('input').forEach((c) => {
+        const ver = !f || c.dataset.nome.toLowerCase().includes(f) || c.checked;
+        c.hidden = !ver;
+        c.nextElementSibling.hidden = !ver;
+      });
+    });
+    if (selTurma) selTurma.addEventListener('change', () => {
+      preencherJuntas([...listaJuntas.querySelectorAll('input:checked')].map((c) => c.value));
+    });
+
     function abrir(aula) {
       const editar = Boolean(aula.id);
       const dia = dias.find((d) => d.key === aula.dia_semana);
@@ -326,6 +367,7 @@
         preencherProfessores(aula.professor_id);
       }
       preencherFim(aula.hora_inicio, aula.hora_fim);
+      preencherJuntas(aula.turmas_juntas);
 
       form.action = editar ? `/horarios/${aula.id}?_method=PUT` : '/horarios';
       deleteForm.action = editar ? `/horarios/${aula.id}?_method=DELETE` : '';

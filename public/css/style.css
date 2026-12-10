@@ -2227,10 +2227,12 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .previa-tempos em { font-style: normal; font-weight: 600; }
 
 /* Horários: aula de uma turma junta (ex.: 11º CR+EE) vista na grelha de uma das turmas */
-.lesson-junta { text-decoration: none; border-style: dashed !important; display: block; }
 .lesson-junta-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; opacity: 0.85; }
-.turmas-juntas-info { margin-bottom: 14px; }
-.turmas-juntas-info a { font-weight: 600; text-decoration: underline; }
+.aula-juntas summary { cursor: pointer; font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+.aula-juntas .field-hint { display: block; margin: 6px 0 8px; }
+.aula-juntas-filtro { width: 100%; margin-bottom: 8px; }
+.aula-juntas-lista { max-height: 170px; overflow-y: auto; }
+.aula-juntas-lista [hidden] { display: none !important; }
 
 /* Dashboard: filtro por bloco das aulas a decorrer */
 .now-actions .pesquisa-select { min-width: 170px; }

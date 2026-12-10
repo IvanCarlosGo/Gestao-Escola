@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
 const { DIAS_SEMANA, labelDia, montarGrelha, temposDaEscola } = require('../config/horarioSlots');
-const { partesTurma, turmasCruzam, componentesTurma, ehTurmaJunta } = require('../config/ui');
+const { partesTurma } = require('../config/ui');
+const { sqlNomeTurmas, sqlDaTurma, juntasDe, guardarJuntas } = require('../config/turmasJuntas');
 const { normalizarSala } = require('../config/salas');
 
 const hhmm = (hora) => String(hora || '').slice(0, 5);
@@ -19,11 +20,17 @@ function redirectGrelha(req, res, turmaId, chave, mensagem) {
   res.redirect(`${caminho}?${query.toString()}`);
 }
 
-// Devolve uma mensagem de erro se a aula colidir com outra da turma, do professor ou da sala
+// Turmas de uma aula vindas do formulário: a principal (turma_id) e as juntas ("turmas_juntas", várias)
+function turmasDoPedido(body) {
+  const juntas = [].concat(body.turmas_juntas || []).map(Number).filter(Boolean);
+  return [...new Set([Number(body.turma_id), ...juntas].filter(Boolean))];
+}
+
+// Devolve uma mensagem de erro se a aula colidir com outra da turma (de qualquer das turmas juntas), do professor ou da sala
 // Mesma turma e mesma disciplina com outro professor é co-docência (aula partilhada): permitido
-async function verificarConflitos(escolaId, { id, turma_id, professor_id, disciplina_id, dia_semana, hora_inicio, hora_fim, sala }) {
+async function verificarConflitos(escolaId, { id, professor_id, disciplina_id, dia_semana, hora_inicio, hora_fim, sala }, turmaIds) {
   const [sobrepostas] = await pool.query(
-    `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, t.nome AS turma_nome
+    `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, ${sqlNomeTurmas()} AS turma_nome
      FROM horarios h
      JOIN professores p ON p.id = h.professor_id
      JOIN disciplinas d ON d.id = h.disciplina_id
@@ -31,21 +38,21 @@ async function verificarConflitos(escolaId, { id, turma_id, professor_id, discip
      WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio < ? AND h.hora_fim > ? AND h.id <> ?`,
     [escolaId, dia_semana, hora_fim, hora_inicio, id || 0]
   );
+  const juntas = await juntasDe(sobrepostas.map((h) => h.id));
+  const ids = turmaIds.map(String);
 
   const intervalo = (h) => `${hhmm(h.hora_inicio)}–${hhmm(h.hora_fim)}`;
-
-  const mesmaAula = (h) => String(h.turma_id) === String(turma_id) && String(h.disciplina_id) === String(disciplina_id);
-  // Turmas juntas ("11º CR+EE") chocam com as aulas de cada uma das turmas (11º CR, 11º EE) e vice-versa
-  const [[turmaAula]] = await pool.query("SELECT nome FROM turmas WHERE id = ?", [turma_id]);
-  const mesmaTurma = (h) => String(h.turma_id) === String(turma_id) || (turmaAula && turmasCruzam(h.turma_nome, turmaAula.nome));
-  const daTurma = sobrepostas.find((h) => mesmaTurma(h) && !mesmaAula(h));
+  // Partilham alunos: alguma turma em comum (a principal ou uma junta)
+  const cruza = (h) => [h.turma_id, ...(juntas.get(h.id) || []).map((t) => t.id)].some((t) => ids.includes(String(t)));
+  const mesmaAula = (h) => cruza(h) && String(h.disciplina_id) === String(disciplina_id);
+  const daTurma = sobrepostas.find((h) => cruza(h) && !mesmaAula(h));
   if (daTurma) {
     return `O ${daTurma.turma_nome} já tem ${daTurma.disciplina_nome} (${daTurma.professor_nome}) das ${intervalo(daTurma)}.`;
   }
 
   const doProfessor = sobrepostas.find((h) => String(h.professor_id) === String(professor_id));
   if (doProfessor) {
-    return `${doProfessor.professor_nome} já tem aula no ${doProfessor.turma_nome} das ${intervalo(doProfessor)}.`;
+    return `${doProfessor.professor_nome} já tem aula no ${doProfessor.turma_nome} das ${intervalo(doProfessor)}. Se é a mesma aula dada a várias turmas, junte as turmas nessa aula ("Juntar com outras turmas").`;
   }
 
   const salaNorm = normalizarSala(sala).toLowerCase();
@@ -60,15 +67,15 @@ async function verificarConflitos(escolaId, { id, turma_id, professor_id, discip
 }
 
 // Professor, disciplina e turma têm de pertencer à escola de quem guarda a aula
-async function daEscola(escolaId, { professor_id, disciplina_id, turma_id }) {
+async function daEscola(escolaId, { professor_id, disciplina_id }, turmaIds) {
   const [[r]] = await pool.query(
     `SELECT
       (SELECT COUNT(*) FROM professores WHERE id = ? AND escola_id = ?) AS p,
       (SELECT COUNT(*) FROM disciplinas WHERE id = ? AND escola_id = ?) AS d,
-      (SELECT COUNT(*) FROM turmas WHERE id = ? AND escola_id = ?) AS t`,
-    [professor_id, escolaId, disciplina_id, escolaId, turma_id, escolaId]
+      (SELECT COUNT(*) FROM turmas WHERE id IN (?) AND escola_id = ?) AS t`,
+    [professor_id, escolaId, disciplina_id, escolaId, turmaIds, escolaId]
   );
-  return r.p > 0 && r.d > 0 && r.t > 0;
+  return r.p > 0 && r.d > 0 && r.t === turmaIds.length;
 }
 
 function validarAula(body) {
@@ -86,7 +93,8 @@ router.get('/', async (req, res, next) => {
   try {
     const [turmas] = await pool.query(
       `SELECT t.id, t.nome, t.ano_letivo,
-        (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id) AS total_aulas
+        (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id
+          OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_aulas
        FROM turmas t WHERE t.escola_id = ? ORDER BY t.nome ASC`,
       [req.escolaId]
     );
@@ -104,38 +112,37 @@ router.get('/', async (req, res, next) => {
 
     let aulas = [];
     let professoresTurma = [];
-    let turmasJuntas = []; // turmas juntas que incluem esta (ex.: "11º CR+EE" na grelha do 11º CR)
-    let componentes = [];  // numa turma junta: as turmas que a compõem
     if (turma) {
-      turmasJuntas = turmas.filter((t) => t.id !== turma.id && ehTurmaJunta(t.nome) && turmasCruzam(t.nome, turma.nome) && !ehTurmaJunta(turma.nome));
-      if (ehTurmaJunta(turma.nome)) {
-        const nomes = componentesTurma(turma.nome);
-        componentes = nomes.map((n) => turmas.find((t) => turmasCruzam(t.nome, n) && !ehTurmaJunta(t.nome)) || { id: null, nome: n });
-      }
       [aulas] = await pool.query(
-        `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, t.nome AS turma_nome
+        `SELECT h.*, p.nome AS professor_nome, d.nome AS disciplina_nome, t.nome AS turma_principal
          FROM horarios h
          JOIN professores p ON p.id = h.professor_id
          JOIN disciplinas d ON d.id = h.disciplina_id
          JOIN turmas t ON t.id = h.turma_id
-         WHERE h.turma_id IN (?)
+         WHERE ${sqlDaTurma()}
          ORDER BY h.hora_inicio ASC`,
-        [[turma.id, ...turmasJuntas.map((t) => t.id)]]
+        [turma.id, turma.id]
       );
-      // Aulas da turma junta mostradas aqui: só leitura (editam-se na grelha da turma junta)
-      aulas.forEach((a) => { if (a.turma_id !== turma.id) a.deTurmaJunta = true; });
+      // Aulas juntas: as outras turmas que têm a mesma aula (ex.: na grelha do 11º CR, "com 11º EE")
+      const juntas = await juntasDe(aulas.map((a) => a.id));
+      aulas.forEach((a) => {
+        const todas = [{ id: a.turma_id, nome: a.turma_principal }, ...(juntas.get(a.id) || [])];
+        a.turmas = todas;
+        a.turma_nome = todas.map((t) => t.nome).join(' + ');
+        a.juntasCom = todas.filter((t) => t.id !== turma.id);
+      });
 
       [professoresTurma] = await pool.query(
         `SELECT p.id, p.nome, p.foto,
           (SELECT GROUP_CONCAT(d.nome ORDER BY d.nome SEPARATOR ', ')
              FROM professor_disciplinas pd JOIN disciplinas d ON d.id = pd.disciplina_id
              WHERE pd.professor_id = p.id) AS disciplinas,
-          (SELECT COUNT(*) FROM horarios h WHERE h.professor_id = p.id AND h.turma_id = ?) AS aulas_turma
+          (SELECT COUNT(*) FROM horarios h WHERE h.professor_id = p.id AND ${sqlDaTurma()}) AS aulas_turma
          FROM professores p
          JOIN professor_turmas pt ON pt.professor_id = p.id AND pt.turma_id = ?
          WHERE p.ativo = 1
          ORDER BY p.nome ASC`,
-        [turma.id, turma.id]
+        [turma.id, turma.id, turma.id]
       );
     }
 
@@ -164,7 +171,8 @@ router.get('/', async (req, res, next) => {
         };
       }),
       professores,
-      professoresTurma: idsTurma
+      professoresTurma: idsTurma,
+      turmas: turmas.map((t) => ({ id: t.id, nome: t.nome }))
     };
 
     res.render('horarios/list', {
@@ -177,8 +185,6 @@ router.get('/', async (req, res, next) => {
       slots: tempos,
       diasSemana: DIAS_SEMANA,
       professoresTurma,
-      turmasJuntas,
-      componentes,
       resumo: { totalAulas: aulas.length, blocosOcupados, totalBlocos },
       opcoes,
       success: req.query.success,
@@ -198,18 +204,20 @@ router.post('/', async (req, res, next) => {
     if (invalido) return redirectGrelha(req, res, turma_id, 'error', invalido);
 
 
-    if (!(await daEscola(req.escolaId, req.body))) {
+    const turmaIds = turmasDoPedido(req.body);
+    if (!(await daEscola(req.escolaId, req.body, turmaIds))) {
       return redirectGrelha(req, res, turma_id, 'error', 'Professor, disciplina ou turma inválidos.');
     }
 
-    const conflito = await verificarConflitos(req.escolaId, req.body);
+    const conflito = await verificarConflitos(req.escolaId, req.body, turmaIds);
     if (conflito) return redirectGrelha(req, res, turma_id, 'error', `Não foi possível guardar: ${conflito}`);
 
-    await pool.query(
+    const [r] = await pool.query(
       `INSERT INTO horarios (escola_id, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.escolaId, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null]
+      [req.escolaId, professor_id, disciplina_id, turmaIds[0], dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null]
     );
+    await guardarJuntas(pool, r.insertId, turmaIds[0], turmaIds);
 
     redirectGrelha(req, res, turma_id, 'success', `Aula adicionada: ${labelDia(dia_semana)}, ${hhmm(hora_inicio)}–${hhmm(hora_fim)}.`);
   } catch (err) {
@@ -226,18 +234,25 @@ router.put('/:id', async (req, res, next) => {
     if (invalido) return redirectGrelha(req, res, turma_id, 'error', invalido);
 
 
-    if (!(await daEscola(req.escolaId, req.body))) {
+    const [[atual]] = await pool.query('SELECT turma_id FROM horarios WHERE id = ? AND escola_id = ?', [req.params.id, req.escolaId]);
+    if (!atual) return redirectGrelha(req, res, turma_id, 'error', 'Aula não encontrada.');
+
+    const turmaIds = turmasDoPedido(req.body);
+    if (!(await daEscola(req.escolaId, req.body, turmaIds))) {
       return redirectGrelha(req, res, turma_id, 'error', 'Professor, disciplina ou turma inválidos.');
     }
 
-    const conflito = await verificarConflitos(req.escolaId, { ...req.body, id: req.params.id });
+    const conflito = await verificarConflitos(req.escolaId, { ...req.body, id: req.params.id }, turmaIds);
     if (conflito) return redirectGrelha(req, res, turma_id, 'error', `Não foi possível guardar: ${conflito}`);
 
+    // A turma principal mantém-se se continuar na aula (pode estar a ser editada na grelha de uma turma junta)
+    const principal = turmaIds.includes(atual.turma_id) ? atual.turma_id : turmaIds[0];
     await pool.query(
       `UPDATE horarios SET professor_id = ?, disciplina_id = ?, turma_id = ?, dia_semana = ?,
         hora_inicio = ?, hora_fim = ?, sala = ? WHERE id = ? AND escola_id = ?`,
-      [professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null, req.params.id, req.escolaId]
+      [professor_id, disciplina_id, principal, dia_semana, hora_inicio, hora_fim, sala ? normalizarSala(sala) || null : null, req.params.id, req.escolaId]
     );
+    await guardarJuntas(pool, req.params.id, principal, turmaIds);
 
     redirectGrelha(req, res, turma_id, 'success', 'Aula atualizada.');
   } catch (err) {

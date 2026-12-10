@@ -87,7 +87,7 @@ Maria Costa"></textarea>
                 <a href="/importar/modelo/horarios" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-excel"></i> Modelo de horários</a>
               </li>
               <li><strong>Preencha</strong> o nome do professor e, em cada aula, <em>turma - disciplina - sala</em> (ex.: 10º ASBD1 - ICS - S19).</li>
-              <li><strong>Carregue o Excel, ou o PDF</strong> exportado dele, e confirme na pré-visualização.</li>
+              <li><strong>Carregue o Excel, ou o PDF</strong> exportado dele, e confirme na pré-visualização. Pode escolher <strong>vários ficheiros de uma vez</strong> (ex.: um PDF por professor; até 30).</li>
             </ol>
 
             <div class="info-box import-grelha-info">
@@ -101,8 +101,8 @@ Maria Costa"></textarea>
 
             <form method="POST" action="/importar/horarios/previa" enctype="multipart/form-data" class="import-form">
               <label class="ficheiro-campo">
-                <input type="file" name="ficheiro" accept=".xlsx,.csv,.pdf" required>
-                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx), CSV ou PDF</span>
+                <input type="file" name="ficheiro" accept=".xlsx,.csv,.pdf" multiple required>
+                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro(s) Excel (.xlsx), CSV ou PDF</span>
               </label>
               <div class="form-group import-professor">
                 <label for="importProfessor">Professor do horário <small class="hint">(normalmente não é preciso: o nome vem do campo "Professor" de cada horário)</small></label>
@@ -142,8 +142,9 @@ Maria Costa"></textarea>
     document.querySelectorAll('.ficheiro-campo input[type="file"]').forEach((input) => {
       input.addEventListener('change', () => {
         const ajuda = input.parentElement.querySelector('.ficheiro-ajuda');
-        if (input.files[0]) {
-          ajuda.textContent = input.files[0].name;
+        const n = input.files.length;
+        if (n) {
+          ajuda.textContent = n === 1 ? input.files[0].name : `${n} ficheiros: ${[...input.files].map((f) => f.name).join(', ')}`;
           input.parentElement.classList.add('com-ficheiro');
         }
       });

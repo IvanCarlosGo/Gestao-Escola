@@ -157,6 +157,68 @@ async function aplicarMigracoes() {
       criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Turmas juntas: uma aula dada a várias turmas ao mesmo tempo é UMA aula (conta uma vez para o professor),
+  // com a turma principal em horarios.turma_id e as outras aqui
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS horario_turmas_juntas (
+      horario_id INT NOT NULL,
+      turma_id INT NOT NULL,
+      PRIMARY KEY (horario_id, turma_id),
+      KEY idx_htj_turma (turma_id),
+      CONSTRAINT fk_htj_horario FOREIGN KEY (horario_id) REFERENCES horarios(id) ON DELETE CASCADE,
+      CONSTRAINT fk_htj_turma FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await separarTurmasJuntas();
+}
+
+// Antes, "11º CR+EE" era guardada como uma turma própria. Passa a ser as turmas 11º CR e 11º EE:
+// cada aula fica na primeira, com as outras em horario_turmas_juntas, e a turma "CR+EE" desaparece
+async function separarTurmasJuntas() {
+  const { componentesTurma, ehTurmaJunta } = require('./ui');
+  const { chave } = require('./importacao/comum');
+  const [turmas] = await pool.query("SELECT id, escola_id, nome, ano_letivo FROM turmas WHERE nome LIKE '%+%'");
+  const juntas = turmas.filter((t) => ehTurmaJunta(t.nome));
+  if (!juntas.length) return;
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const junta of juntas) {
+      // Turmas que a compõem (criadas se ainda não existirem)
+      const ids = [];
+      for (const nome of componentesTurma(junta.nome)) {
+        const [mesmas] = await conn.query('SELECT id, nome FROM turmas WHERE escola_id = ?', [junta.escola_id]);
+        const existente = mesmas.find((t) => chave(t.nome) === chave(nome));
+        if (existente) ids.push(existente.id);
+        else {
+          const [r] = await conn.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [junta.escola_id, nome, junta.ano_letivo]);
+          ids.push(r.insertId);
+        }
+      }
+      const [principal, ...outras] = ids;
+      const [aulas] = await conn.query('SELECT id FROM horarios WHERE turma_id = ?', [junta.id]);
+      for (const a of aulas) {
+        await conn.query('UPDATE horarios SET turma_id = ? WHERE id = ?', [principal, a.id]);
+        if (outras.length) await conn.query('INSERT IGNORE INTO horario_turmas_juntas (horario_id, turma_id) VALUES ?', [outras.map((t) => [a.id, t])]);
+      }
+      // Os professores ligados à turma junta ficam ligados a cada uma das turmas
+      const [profs] = await conn.query('SELECT professor_id FROM professor_turmas WHERE turma_id = ?', [junta.id]);
+      if (profs.length) {
+        await conn.query('INSERT IGNORE INTO professor_turmas (professor_id, turma_id) VALUES ?', [profs.flatMap((p) => ids.map((t) => [p.professor_id, t]))]);
+      }
+      await conn.query('DELETE FROM horario_turmas_juntas WHERE turma_id = ?', [junta.id]);
+      await conn.query('DELETE FROM turmas WHERE id = ?', [junta.id]);
+      console.log(`[migração] turma junta "${junta.nome}" separada (${aulas.length} aula(s))`);
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 module.exports = { migrar };

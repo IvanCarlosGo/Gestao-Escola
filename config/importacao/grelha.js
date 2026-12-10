@@ -4,7 +4,7 @@
 // Células que não são aulas (Coord, DT, Manutenção PC…) são "outras atividades": mostradas, mas não importadas.
 // Converte a grelha nas mesmas linhas da importação em lista { turma, dia, inicio, fim, disciplina, professor, sala }.
 const ExcelJS = require('exceljs');
-const { chave, limpo } = require('./comum');
+const { MAX_LINHAS, chave, limpo } = require('./comum');
 const { ehSala, normalizarSala } = require('../salas');
 const { partesTurma, nomeTurma } = require('../ui');
 
@@ -291,8 +291,8 @@ async function celulasDoXlsx(buffer) {
   });
 }
 
-// Lê um horário em grelha: devolve { linhas, avisos, professores } ou { erro }; null se não for uma grelha
-async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) {
+// Grelhas de um ficheiro: { grelhas, paginas } ou { erro }; null se não for PDF/Excel em grelha
+async function grelhasDoFicheiro(ficheiro) {
   const nome = String(ficheiro.originalname || '').toLowerCase();
   let paginas;
   if (nome.endsWith('.pdf')) {
@@ -318,19 +318,44 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
       ? { erro: 'Não encontrei um horário no PDF: são precisos os dias (2ª Feira… 6ª Feira, ou Segunda… Sexta) numa linha e as horas (ex.: 7:30-8:20) numa coluna.' }
       : null; // Excel sem grelha: é o modelo em lista
   }
+  return { grelhas, paginas: paginas.length };
+}
 
+// Lê um ou vários horários em grelha (PDF/Excel) e junta-os: devolve { linhas, avisos, professores, tempos } ou { erro };
+// null se for um único Excel que não está em grelha (é o modelo em lista)
+async function lerGrelha(ficheiros, { professor: professorEscolhido = '' } = {}) {
+  const lista = Array.isArray(ficheiros) ? ficheiros : [ficheiros];
+  const varios = lista.length > 1;
   const avisos = [];
-  const professores = []; // { nome, pagina, aulas, tempos, outras: ['Coord (Quarta 10:40–12:30)', …] }
+  const grelhas = []; // cada uma com { ficheiro, multiplasPaginas }
+  let primeiroErro = null;
+  for (const ficheiro of lista) {
+    const r = await grelhasDoFicheiro(ficheiro);
+    if (!varios && (!r || r.erro)) return r;
+    if (!r || r.erro) {
+      // Com vários ficheiros, um ficheiro mau não estraga os outros: fica de fora, com aviso
+      const motivo = r ? r.erro : 'não é um horário em grelha (use um ficheiro de cada vez para o modelo em lista).';
+      avisos.push(`${ficheiro.originalname}: ficou de fora — ${motivo}`);
+      primeiroErro = primeiroErro || `${ficheiro.originalname}: ${motivo}`;
+      continue;
+    }
+    r.grelhas.forEach((g) => grelhas.push({ ...g, ficheiro: ficheiro.originalname, multiplasPaginas: r.paginas > 1 }));
+  }
+  if (!grelhas.length) return { erro: primeiroErro || 'Não encontrei nenhum horário nos ficheiros.' };
+
+  const professores = []; // { nome, ficheiro, pagina, aulas, tempos, outras: ['Coord (Quarta 10:40–12:30)', …] }
   const linhas = [];
   const escolhido = limpo(professorEscolhido);
   grelhas.forEach((g) => {
-    // O professor escolhido no formulário só manda quando o ficheiro tem um único horário;
+    // O professor escolhido no formulário só manda quando há um único horário;
     // com vários, só preenche os horários sem nome
     const professor = (grelhas.length === 1 && escolhido) || g.professor || escolhido;
-    const onde = paginas.length > 1 ? ` (página ${g.pagina})` : '';
+    const partes = [varios && g.ficheiro, g.multiplasPaginas && `página ${g.pagina}`].filter(Boolean);
+    const onde = partes.length ? ` (${partes.join(', ')})` : '';
     if (!professor) avisos.push(`Não encontrei o nome do professor de um horário${onde}: escolha-o em "Professor do horário" e carregue o ficheiro outra vez.`);
     professores.push({
       nome: professor || '(sem nome)',
+      ficheiro: varios ? g.ficheiro : '',
       pagina: g.pagina,
       aulas: g.linhas.length,
       tempos: g.linhas.reduce((n, l) => n + temposEntre(g.tempos, l.inicio, l.fim), 0),
@@ -359,6 +384,7 @@ async function lerGrelha(ficheiro, { professor: professorEscolhido = '' } = {}) 
     }));
   });
   if (!linhas.length) return { erro: 'Encontrei a grelha do horário, mas nenhuma aula no formato "10º ASBD1 - ICS - S19" (turma - disciplina - sala).' };
+  if (linhas.length > MAX_LINHAS) return { erro: `Os ficheiros têm ${linhas.length} aulas; o máximo por importação é ${MAX_LINHAS}. Importe-os em várias vezes.` };
   return { linhas, avisos, professores, tempos: temposDoFicheiro(grelhas) };
 }
 

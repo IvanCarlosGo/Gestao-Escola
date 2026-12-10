@@ -25,6 +25,7 @@ function lerInfoLeitura(json) {
       avisos: (Array.isArray(l.avisos) ? l.avisos : []).slice(0, 50).map(texto),
       professores: (Array.isArray(l.professores) ? l.professores : []).slice(0, 200).map((p) => ({
         nome: texto(p && p.nome),
+        ficheiro: texto(p && p.ficheiro),
         pagina: Number(p && p.pagina) || 1,
         aulas: Number(p && p.aulas) || 0,
         tempos: Number(p && p.tempos) || 0,
@@ -50,12 +51,25 @@ const TIPOS = {
   horarios: { analisar: analisarHorarios, gravar: gravarHorarios, titulo: 'Horários', destino: '/horarios' }
 };
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+// Os horários aceitam vários ficheiros de uma vez (ex.: um PDF por professor)
+const MAX_FICHEIROS = 30;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: MAX_FICHEIROS } });
 
-// Recebe o ficheiro sem rebentar a página quando é grande demais
+// Nome original do ficheiro (o multer lê-o como latin1; os browsers enviam UTF-8)
+const nomeOriginal = (f) => Buffer.from(f.originalname, 'latin1').toString('utf8');
+
+// Recebe o(s) ficheiro(s) sem rebentar a página quando são grandes demais.
+// req.files fica com todos os ficheiros não vazios; req.file com o primeiro
 function receberFicheiro(req, res, next) {
-  upload.single('ficheiro')(req, res, (err) => {
-    if (err) req.erroUpload = err.code === 'LIMIT_FILE_SIZE' ? 'O ficheiro tem mais de 5 MB.' : 'Não foi possível receber o ficheiro.';
+  const max = req.params.tipo === 'horarios' ? MAX_FICHEIROS : 1;
+  upload.array('ficheiro', max)(req, res, (err) => {
+    if (err) {
+      req.erroUpload = err.code === 'LIMIT_FILE_SIZE' ? 'Um dos ficheiros tem mais de 5 MB.'
+        : (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') ? `No máximo ${max} ficheiro(s) de cada vez.`
+          : 'Não foi possível receber o ficheiro.';
+    }
+    req.files = (req.files || []).filter((f) => f.size).map((f) => ({ ...f, originalname: nomeOriginal(f) }));
+    req.file = req.files[0];
     next();
   });
 }
@@ -125,16 +139,19 @@ router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
         const [[p]] = await pool.query('SELECT nome, email FROM professores WHERE id = ? AND escola_id = ?', [req.body.professor_id, req.escolaId]);
         if (p) professor = p.email || p.nome;
       }
-      const grelha = await lerGrelha(req.file, { professor });
+      const grelha = await lerGrelha(req.files, { professor });
       if (grelha && grelha.erro) return await renderInicio(res.status(400), { error: grelha.erro });
       if (grelha) {
         const opcoes = opcoesDoPedido(req.body);
         leitura = await compararTempos(req.escolaId, { avisos: grelha.avisos, professores: grelha.professores, tempos: grelha.tempos });
+        const origemGrelha = req.files.length > 1
+          ? `${req.files.length} ficheiros: ${req.files.map((f) => f.originalname).join(', ')}`.slice(0, 200)
+          : req.file.originalname;
         return res.render('importar/previa', {
           pageTitle: `Pré-visualização · ${def.titulo}`,
           activePage: 'importar',
           tipo,
-          origem: req.file.originalname,
+          origem: origemGrelha,
           opcoes,
           leitura,
           analise: await def.analisar(req.escolaId, grelha.linhas, opcoes),
