@@ -251,7 +251,7 @@
                     <span class="avatar avatar-sm indigo"><i class="fa-solid fa-people-group"></i></span>
                     <span class="list-row-info">
                       <strong><%= t.nome %></strong>
-                      <span><%= t.ano_letivo %> · <%= horarios.filter(h => h.turma_id === t.id).length %> aula(s)</span>
+                      <span><%= t.ano_letivo %> · <%= horarios.filter(h => h.turmas.some((x) => x.id === t.id)).length %> aula(s)</span>
                     </span>
                   </div>
                 <% }) %>

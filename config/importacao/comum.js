@@ -1,6 +1,6 @@
 // Utilidades partilhadas pela importação de professores e de horários
 const { pool } = require('../db');
-const { partesTurma, nomeTurma, componentesTurma, nomeTurmaJunta, ehTurmaJunta } = require('../ui');
+const { partesTurma, nomeTurma, componentesTurma, ehTurmaJunta } = require('../ui');
 
 const MAX_LINHAS = 2000;
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -32,6 +32,17 @@ async function catalogoEscola(escolaId) {
      JOIN disciplinas d ON d.id = h.disciplina_id
      WHERE h.escola_id = ?`, [escolaId]
   );
+  // Aulas juntas: turmas (principal + juntas) de cada aula, e o nome com todas ("11º CR + 11º EE")
+  const [juntas] = await pool.query(
+    `SELECT hj.horario_id, t.id, t.nome FROM horario_turmas_juntas hj
+     JOIN turmas t ON t.id = hj.turma_id JOIN horarios h ON h.id = hj.horario_id
+     WHERE h.escola_id = ? ORDER BY t.nome`, [escolaId]
+  );
+  horarios.forEach((h) => {
+    const outras = juntas.filter((j) => j.horario_id === h.id);
+    h.turma_ids = [h.turma_id, ...outras.map((j) => j.id)];
+    if (outras.length) h.turma_nome = [h.turma_nome, ...outras.map((j) => j.nome)].join(' + ');
+  });
   return { disciplinas, turmas, professores, ligDisciplinas, ligTurmas, horarios };
 }
 
@@ -48,25 +59,29 @@ function criarResolvedores(cat, { criarEmFalta }) {
     return null;
   }
 
+  // Turmas juntas na mesma aula ("11º CR+EE", "11º CR + EE", "11º CR+11º EE") não são uma turma:
+  // são as turmas 11º CR e 11º EE. Devolve a lista das turmas (uma só, se não for junta), ou null
+  function turmasDe(texto, erros) {
+    const original = limpo(texto);
+    if (!ehTurmaJunta(original)) {
+      const t = turma(original, erros);
+      return t ? [t] : null;
+    }
+    const componentes = componentesTurma(original.replace(/\.º|º\.|ª/g, 'º'));
+    if (componentes.some((c) => !partesTurma(c).ano)) {
+      erros.push(`Turma "${original}" inválida: nas turmas juntas use o ano e as turmas, por exemplo 11º CR+EE.`);
+      return null;
+    }
+    const refs = componentes.map((c) => turma(c, erros));
+    if (refs.some((r) => !r)) return null;
+    // Sem repetições ("11º CR+CR")
+    return [...new Map(refs.map((r) => [r.id ? `id:${r.id}` : chave(r.nome), r])).values()];
+  }
+
   function turma(texto, erros) {
     const original = limpo(texto);
     const direta = turmas.get(chave(original));
     if (direta) return { id: direta.id, nome: direta.nome };
-
-    // Turmas juntas na mesma aula: "11º CR+EE", "11º CR + EE", "11º CR+11º EE" -> "11º CR+EE"
-    if (ehTurmaJunta(original)) {
-      const componentes = componentesTurma(original.replace(/\.º|º\.|ª/g, 'º'));
-      if (componentes.some((c) => !partesTurma(c).ano)) {
-        erros.push(`Turma "${original}" inválida: nas turmas juntas use o ano e as turmas, por exemplo 11º CR+EE.`);
-        return null;
-      }
-      const nome = nomeTurmaJunta(componentes);
-      const existente = turmas.get(chave(nome));
-      if (existente) return { id: existente.id, nome: existente.nome };
-      if (criarEmFalta) return { nova: true, nome };
-      erros.push(`A turma "${nome}" não existe.`);
-      return null;
-    }
 
     // "10A", "10 A", "10.º A" -> "10ºA"; "10 ASIBD1" -> "10º ASIBD1"
     const { ano, letra } = partesTurma(original.replace(/\.º|º\.|ª/g, 'º'));
@@ -82,7 +97,7 @@ function criarResolvedores(cat, { criarEmFalta }) {
     return null;
   }
 
-  return { disciplina, turma };
+  return { disciplina, turma, turmas: turmasDe };
 }
 
 // Cria (uma só vez por nome) as disciplinas/turmas novas, dentro da transação

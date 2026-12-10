@@ -5,6 +5,7 @@ const { pool } = require('../config/db');
 const { DIAS_SEMANA, labelDia, temposDaEscola, turnoDeHora } = require('../config/horarioSlots');
 const { MOTIVOS_FALTA } = require('../config/ui');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
+const { sqlNomeTurmas, sqlDaTurma } = require('../config/turmasJuntas');
 const { blocoDaSala, blocosDasAulas } = require('../config/salas');
 
 // Filtro opcional ?bloco=Bloco 1 (ou ?bloco=1); ?bloco=sem dá as aulas sem bloco
@@ -177,7 +178,7 @@ router.get('/horarios', async (req, res, next) => {
       SELECT h.id, h.dia_semana, h.hora_inicio, h.hora_fim, h.sala,
         p.id AS professor_id, p.nome AS professor_nome,
         d.id AS disciplina_id, d.nome AS disciplina_nome,
-        t.id AS turma_id, t.nome AS turma_nome
+        t.id AS turma_id, ${sqlNomeTurmas()} AS turma_nome
       FROM horarios h
       JOIN professores p ON p.id = h.professor_id
       JOIN disciplinas d ON d.id = h.disciplina_id
@@ -185,7 +186,7 @@ router.get('/horarios', async (req, res, next) => {
       WHERE h.escola_id = ?`;
     const params = [req.escolaId];
     if (professor_id) { sql += ' AND h.professor_id = ?'; params.push(professor_id); }
-    if (turma_id) { sql += ' AND h.turma_id = ?'; params.push(turma_id); }
+    if (turma_id) { sql += ` AND ${sqlDaTurma()}`; params.push(turma_id, turma_id); } // inclui as aulas juntas
     if (dia_semana) { sql += ' AND h.dia_semana = ?'; params.push(dia_semana); }
     sql += " ORDER BY FIELD(h.dia_semana, 'segunda','terca','quarta','quinta','sexta'), h.hora_inicio, t.nome";
 

@@ -38,7 +38,8 @@ router.get('/', async (req, res, next) => {
     const [turmas] = await pool.query(`
       SELECT t.*,
         (SELECT COUNT(*) FROM professor_turmas pt WHERE pt.turma_id = t.id) AS total_professores,
-        (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id) AS total_aulas
+        (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id
+          OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_aulas
       FROM turmas t
       WHERE t.escola_id = ?
       ORDER BY t.nome ASC

@@ -5,6 +5,7 @@ const { DIAS_SEMANA, montarGrelha, temposDaEscola } = require('../config/horario
 const { diasUteisMes } = require('../config/ui');
 const { percentagemAssiduidade, agruparLotes } = require('../config/faltas');
 const { receberFicheiro, guardarFicheiro, apagarFicheiro, enviarFicheiro } = require('../config/ficheiros');
+const { juntasDe } = require('../config/turmasJuntas');
 
 const receberFoto = receberFicheiro('professores', 'foto');
 
@@ -225,6 +226,12 @@ router.get('/:id', async (req, res, next) => {
        WHERE h.professor_id = ?`,
       [professor.id]
     );
+    // Aulas juntas (várias turmas ao mesmo tempo): todas as turmas da aula
+    const juntas = await juntasDe(horarios.map((h) => h.id));
+    horarios.forEach((h) => {
+      h.turmas = [{ id: h.turma_id, nome: h.turma_nome }, ...(juntas.get(h.id) || [])];
+      h.turma_nome = h.turmas.map((t) => t.nome).join(' + ');
+    });
 
     // Os totais contam só faltas (os atrasos aparecem no histórico, mas não entram na regra dos 5 tempos)
     const soFaltas = faltas.filter((f) => f.tipo !== 'atraso');

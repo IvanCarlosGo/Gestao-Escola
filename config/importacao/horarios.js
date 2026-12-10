@@ -1,7 +1,7 @@
 // Importação de horários: análise (pré-visualização) e gravação
 const { DIAS_SEMANA, labelDia, letivos, temposDaEscola } = require('../horarioSlots');
-const { turmasCruzam } = require('../ui');
 const { normalizarSala } = require('../salas');
+const { guardarJuntas } = require('../turmasJuntas');
 const {
   EMAIL_VALIDO, chave, limpo, catalogoEscola, criarResolvedores, criarGarantidores, emTransacao, contarEstados
 } = require('./comum');
@@ -70,7 +70,9 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     });
     if (erros.length) return { l, erros, avisos };
 
-    const turma = resolver.turma(l.turma, erros);
+    // "11º CR+EE": aula junta das turmas 11º CR e 11º EE (uma só aula, com as duas turmas)
+    const turmas = resolver.turmas(l.turma, erros);
+    const turma = turmas && turmas[0];
     const disciplina = resolver.disciplina(l.disciplina, erros);
     const prof = professor(l.professor, erros, avisos);
     const dia = normalizarDia(l.dia);
@@ -88,20 +90,22 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     else if (HORA.test(inicio) && fim <= inicio) erros.push('A hora de fim tem de ser depois da hora de início.');
     if (HORA.test(inicio) && !bloco) avisos.push(`${inicio} não coincide com o início de um bloco da grelha: a aula pode não aparecer na grelha.`);
 
-    return { l, erros, avisos, turma, disciplina, prof, dia, inicio, fim, sala: normalizarSala(l.sala) };
+    return { l, erros, avisos, turma, turmas, disciplina, prof, dia, inicio, fim, sala: normalizarSala(l.sala) };
   });
 
   // Substituir: apaga o horário atual das turmas (já existentes) que vêm no ficheiro
   const turmasSubstituir = new Set(
-    opcoes.substituir ? resolvidas.filter((r) => !r.erros.length && r.turma.id).map((r) => r.turma.id) : []
+    opcoes.substituir ? resolvidas.filter((r) => !r.erros.length).flatMap((r) => r.turmas.filter((t) => t.id).map((t) => t.id)) : []
   );
+  // Aulas atuais a apagar: as que têm alguma dessas turmas (principal ou junta)
+  const aSubstituir = (h) => h.turma_ids.some((id) => turmasSubstituir.has(id));
 
   // Ocupações atuais (menos as das turmas a substituir), para detetar conflitos
   const refId = (ref) => (ref.id ? `id:${ref.id}` : `novo:${chave(ref.nome)}`);
   const ocupacoes = cat.horarios
-    .filter((h) => !turmasSubstituir.has(h.turma_id))
+    .filter((h) => !aSubstituir(h))
     .map((h) => ({
-      turma: `id:${h.turma_id}`, prof: `id:${h.professor_id}`, disc: `id:${h.disciplina_id}`,
+      turmas: h.turma_ids.map((id) => `id:${id}`), prof: `id:${h.professor_id}`, disc: `id:${h.disciplina_id}`,
       sala: chave(normalizarSala(h.sala)), dia: h.dia_semana, inicio: hhmm(h.hora_inicio), fim: hhmm(h.hora_fim),
       onde: 'no horário atual', turmaNome: h.turma_nome, profNome: h.professor_nome, discNome: h.disciplina_nome
     }));
@@ -111,24 +115,27 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     const base = { linha: r.l.linha, dados: r.l, erros: r.erros, avisos: r.avisos };
     if (r.erros.length) return { ...base, estado: 'erro' };
 
+    const nomeTurmas = r.turmas.map((t) => t.nome).join(' + ');
     const aula = {
-      turma: refId(r.turma), prof: refId(r.prof), disc: refId(r.disciplina), sala: chave(r.sala),
+      turmas: r.turmas.map(refId), prof: refId(r.prof), disc: refId(r.disciplina), sala: chave(r.sala),
       dia: r.dia, inicio: r.inicio, fim: r.fim,
-      onde: `na linha ${r.l.linha}`, turmaNome: r.turma.nome, profNome: r.prof.nome, discNome: r.disciplina.nome
+      onde: `na linha ${r.l.linha}`, turmaNome: nomeTurmas, profNome: r.prof.nome, discNome: r.disciplina.nome
     };
     const descricao = `${labelDia(r.dia)} ${r.inicio}–${r.fim} · ${r.disciplina.nome} · ${r.prof.nome}${r.sala ? ' · ' + r.sala : ''}`;
     const sobrepostas = ocupacoes.filter((o) => o.dia === aula.dia && o.inicio < aula.fim && o.fim > aula.inicio);
     const intervalo = (o) => `${o.inicio}–${o.fim}`;
 
-    const igual = sobrepostas.find((o) => o.turma === aula.turma && o.prof === aula.prof && o.disc === aula.disc
+    const mesmasTurmas = (o) => o.turmas.length === aula.turmas.length && o.turmas.every((t) => aula.turmas.includes(t));
+    // Partilham alunos: alguma turma em comum (ex.: "11º CR+EE" choca com as aulas do 11º CR)
+    const cruza = (o) => o.turmas.some((t) => aula.turmas.includes(t));
+    const igual = sobrepostas.find((o) => mesmasTurmas(o) && o.prof === aula.prof && o.disc === aula.disc
       && o.inicio === aula.inicio && o.fim === aula.fim);
     if (igual) return { ...base, estado: 'ignorada', descricao: `Já existe ${igual.onde}.` };
 
     // Mesma turma e mesma disciplina com outro professor ao mesmo tempo: co-docência (aula partilhada), não é conflito
-    const mesmaAula = (o) => o.turma === aula.turma && o.disc === aula.disc;
+    const mesmaAula = (o) => cruza(o) && o.disc === aula.disc;
     const partilhada = sobrepostas.find((o) => mesmaAula(o) && o.prof !== aula.prof);
-    // Turmas juntas ("11º CR+EE") chocam com as aulas de cada uma das turmas (11º CR, 11º EE) e vice-versa
-    const daTurma = sobrepostas.find((o) => (o.turma === aula.turma || turmasCruzam(o.turmaNome, aula.turmaNome)) && !mesmaAula(o));
+    const daTurma = sobrepostas.find((o) => cruza(o) && !mesmaAula(o));
     const doProf = sobrepostas.find((o) => o.prof === aula.prof);
     // Sala ocupada por outra aula: só aviso (o horário oficial da escola é que manda)
     const daSala = aula.sala ? sobrepostas.find((o) => o.sala === aula.sala && !mesmaAula(o)) : null;
@@ -146,20 +153,22 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
     return {
       ...base,
       estado: 'novo',
-      turmaNome: r.turma.nome,
+      turmaNome: nomeTurmas,
       descricao,
-      plano: { turma: r.turma, disciplina: r.disciplina, professor: r.prof, dia: r.dia, inicio: r.inicio, fim: r.fim, sala: r.sala }
+      plano: { turma: r.turma, juntas: r.turmas.slice(1), disciplina: r.disciplina, professor: r.prof, dia: r.dia, inicio: r.inicio, fim: r.fim, sala: r.sala }
     };
   });
 
   const validas = resultado.filter((x) => x.plano);
   // Nomes novos sem repetições (maiúsculas/acentos diferentes contam como o mesmo, tal como ao gravar)
-  const novas = (campo) => [...new Map(validas.map((x) => x.plano[campo]).filter((x) => x.nova).map((x) => [chave(x.nome), x.nome])).values()];
-  const aApagar = cat.horarios.filter((h) => turmasSubstituir.has(h.turma_id));
+  const refsDe = (campo) => validas.flatMap((x) => (campo === 'turma' ? [x.plano.turma, ...x.plano.juntas] : [x.plano[campo]]));
+  const novas = (campo) => [...new Map(refsDe(campo).filter((x) => x.nova).map((x) => [chave(x.nome), x.nome])).values()];
+  const aApagar = cat.horarios.filter(aSubstituir);
 
   return {
     linhas: resultado,
     turmasSubstituir: [...turmasSubstituir],
+    aulasApagar: aApagar.map((h) => h.id),
     resumo: {
       ...contarEstados(resultado),
       novasDisciplinas: novas('disciplina'),
@@ -192,23 +201,29 @@ async function gravarHorarios(escolaId, analise) {
       return profsCriados.get(k);
     };
 
-    if (analise.turmasSubstituir.length) {
-      const [r] = await conn.query('DELETE FROM horarios WHERE escola_id = ? AND turma_id IN (?)', [escolaId, analise.turmasSubstituir]);
+    if (analise.aulasApagar.length) {
+      const [r] = await conn.query('DELETE FROM horarios WHERE escola_id = ? AND id IN (?)', [escolaId, analise.aulasApagar]);
       contagem.apagadas = r.affectedRows;
     }
 
     for (const { plano } of analise.linhas.filter((x) => x.plano)) {
       const turmaId = await garantir.turma(plano.turma);
+      const juntasIds = [];
+      for (const t of plano.juntas) juntasIds.push(await garantir.turma(t));
       const disciplinaId = await garantir.disciplina(plano.disciplina);
       const professorId = await garantirProfessor(plano.professor);
-      await conn.query(
+      const [aula] = await conn.query(
         `INSERT INTO horarios (escola_id, professor_id, disciplina_id, turma_id, dia_semana, hora_inicio, hora_fim, sala)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [escolaId, professorId, disciplinaId, turmaId, plano.dia, plano.inicio, plano.fim, plano.sala || null]
       );
-      // Liga o professor à disciplina e à turma (assim o preenchimento automático da grelha funciona)
+      // Aula junta: uma só aula, com as outras turmas ligadas
+      if (juntasIds.length) await guardarJuntas(conn, aula.insertId, turmaId, juntasIds);
+      // Liga o professor à disciplina e às turmas (assim o preenchimento automático da grelha funciona)
       await conn.query('INSERT IGNORE INTO professor_disciplinas (professor_id, disciplina_id) VALUES (?, ?)', [professorId, disciplinaId]);
-      await conn.query('INSERT IGNORE INTO professor_turmas (professor_id, turma_id) VALUES (?, ?)', [professorId, turmaId]);
+      for (const id of [turmaId, ...juntasIds]) {
+        await conn.query('INSERT IGNORE INTO professor_turmas (professor_id, turma_id) VALUES (?, ?)', [professorId, id]);
+      }
       contagem.aulas++;
     }
   });

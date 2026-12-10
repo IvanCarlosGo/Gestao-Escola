@@ -31,7 +31,7 @@ async function analisarProfessores(escolaId, linhas, opcoes) {
     else if (k) vistos.set(k, l.linha);
 
     const disciplinas = lista(l.disciplinas).map((d) => resolver.disciplina(d, erros)).filter(Boolean);
-    const turmas = lista(l.turmas).map((t) => resolver.turma(t, erros)).filter(Boolean);
+    const turmas = lista(l.turmas).flatMap((t) => resolver.turmas(t, erros) || []);
 
     // Já existe? Procura pelo email; sem email, pelo nome (se não houver dois com o mesmo nome)
     let existente = email ? porEmail.get(email) : null;
