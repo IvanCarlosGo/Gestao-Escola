@@ -27,8 +27,9 @@
             <details class="menu-exportar">
               <summary class="btn btn-outline"><i class="fa-solid fa-file-export"></i> Exportar <i class="fa-solid fa-chevron-down"></i></summary>
               <div class="menu-exportar-lista">
-                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=provisorio"><i class="fa-regular fa-file-pdf"></i> Relatório provisório (PDF)</a>
-                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=final"><i class="fa-solid fa-file-pdf"></i> Relatório final (PDF)</a>
+                <span class="menu-exportar-nota">Mapa de faltas do mês (ou de cada mês do período filtrado)</span>
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=provisorio"><i class="fa-regular fa-file-pdf"></i> Mapa de faltas — provisório (PDF)</a>
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=final"><i class="fa-solid fa-file-pdf"></i> Mapa de faltas — final, para assinar (PDF)</a>
                 <a href="/relatorios/exportar.csv?<%= qs %>"><i class="fa-regular fa-file-excel"></i> Lista para Excel (CSV)</a>
               </div>
             </details>

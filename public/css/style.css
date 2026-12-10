@@ -2252,3 +2252,4 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .menu-exportar-lista a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 7px; color: inherit; text-decoration: none; font-size: 13.5px; }
 .menu-exportar-lista a:hover { background: var(--color-primary-light); }
 .filtros-periodo { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.menu-exportar-nota { font-size: 11.5px; color: #6b7280; padding: 6px 12px 4px; }

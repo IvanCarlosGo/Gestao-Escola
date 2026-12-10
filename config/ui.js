@@ -18,7 +18,9 @@ function avatarCor(chave) {
   return CORES_AVATAR[soma % CORES_AVATAR.length];
 }
 
-const MOTIVOS_FALTA = ['Doença', 'Consulta médica', 'Motivos pessoais', 'Formação', 'Assistência familiar', 'Outro'];
+// A ordem e os nomes contam no Mapa de faltas: Doença/Consulta médica -> "Por doença"; Serviço oficial/Formação -> "Serv. oficial";
+// Licença disciplinar -> "Lic. disciplinar"; os restantes justificados -> "Justificadas (art. 13)"
+const MOTIVOS_FALTA = ['Doença', 'Consulta médica', 'Serviço oficial', 'Formação', 'Assistência familiar', 'Motivos pessoais', 'Licença disciplinar', 'Outro'];
 
 // Dias úteis (seg-sex) do mês atual
 function diasUteisMes(hoje = new Date()) {
