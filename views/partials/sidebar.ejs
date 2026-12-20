@@ -62,7 +62,8 @@
           <span><%= nomePerfil %></span>
         </span>
         <form method="POST" action="/logout">
-          <button type="submit" class="user-logout" title="Terminar sessão" aria-label="Terminar sessão">
+          <% const sairTexto = typeof modoPlataforma !== 'undefined' && modoPlataforma ? 'Voltar ao painel da plataforma' : 'Terminar sessão'; %>
+          <button type="submit" class="user-logout" title="<%= sairTexto %>" aria-label="<%= sairTexto %>">
             <i class="ico ico-arrow-right-from-bracket"></i>
           </button>
         </form>

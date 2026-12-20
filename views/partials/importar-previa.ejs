@@ -1,0 +1,237 @@
+<%# Corpo da pré-visualização de uma importação (site e painel). Parâmetros: tipo, origem, opcoes, analise, dados,
+    leitura?, temposAplicados?, baseImportar (ex: /importar), voltarImportar, linkTempos, camposFixos (campos escondidos
+    a repetir em cada pedido, ex: { ano_letivo_id: 2 }) %>
+    <%
+      const r = analise.resumo;
+      const ehProf = tipo === 'professores';
+      const rotuloEstado = { novo: ehProf ? 'Novo' : 'Nova aula', atualizar: 'Atualiza', ignorada: 'Ignorada', erro: 'Erro' };
+      const classeEstado = { novo: 'badge-success', atualizar: 'badge-neutral', ignorada: 'badge-muted', erro: 'badge-danger' };
+      const criacoes = [
+        r.novasDisciplinas && r.novasDisciplinas.length && `${r.novasDisciplinas.length} disciplina(s) nova(s): ${r.novasDisciplinas.join(', ')}`,
+        r.novasTurmas && r.novasTurmas.length && `${r.novasTurmas.length} turma(s) nova(s): ${r.novasTurmas.join(', ')}`,
+        r.novosProfessores && r.novosProfessores.length && `${r.novosProfessores.length} professor(es) novo(s): ${r.novosProfessores.join(', ')}`
+      ].filter(Boolean);
+    %>
+
+    <div class="previa-origem">
+      <i class="ico ico-file-lines"></i> <strong><%= origem %></strong> · <%= analise.linhas.length %> linha(s) lida(s)
+      <a href="<%= voltarImportar %>" class="link">Escolher outro ficheiro</a>
+    </div>
+
+    <div class="mini-stats previa-stats">
+      <div class="mini-stat"><span class="mini-stat-label"><%= ehProf ? 'Professores novos' : 'Aulas a importar' %></span><span class="mini-stat-value text-success"><%= r.novo %></span></div>
+      <% if (ehProf) { %>
+        <div class="mini-stat"><span class="mini-stat-label">Professores a atualizar</span><span class="mini-stat-value"><%= r.atualizar %></span></div>
+      <% } %>
+      <div class="mini-stat"><span class="mini-stat-label">Ignoradas (já existem)</span><span class="mini-stat-value"><%= r.ignorada %></span></div>
+      <div class="mini-stat"><span class="mini-stat-label">Com erros</span><span class="mini-stat-value <%= r.erro ? 'text-danger' : '' %>"><%= r.erro %></span></div>
+    </div>
+
+    <%
+      // Campos escondidos comuns aos formulários que voltam a analisar as mesmas linhas
+      const leituraJson = locals.leitura ? JSON.stringify({ avisos: leitura.avisos, professores: leitura.professores, tempos: leitura.tempos }) : '';
+      const camposReanalise = (extra = {}) => {
+        const campos = { dados, origem, leitura: leituraJson,
+          criar_em_falta: opcoes.criarEmFalta ? '1' : '', criar_professores: opcoes.criarProfessores ? '1' : '', substituir: opcoes.substituir ? '1' : '',
+          ...camposFixos, ...extra };
+        return Object.entries(campos).filter(([, v]) => v).map(([k, v]) => `<input type="hidden" name="${k}" value="${escapeAttr(v)}">`).join('');
+      };
+      function escapeAttr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    %>
+
+    <% if (locals.temposAplicados) { %>
+      <div class="alert alert-success"><i class="ico ico-circle-check"></i> Os tempos da escola foram atualizados com os do ficheiro (pode ajustá-los em <a href="<%= linkTempos %>">Horário da escola</a>).</div>
+    <% } %>
+
+    <% if (locals.leitura) { %>
+      <%# Horário em grelha (PDF/Excel por professor): o que foi lido do ficheiro, por professor %>
+      <div class="card previa-grelha">
+        <div class="card-header">
+          <h3><i class="ico ico-table-cells"></i> Horários lidos do ficheiro</h3>
+          <span class="badge badge-neutral"><%= leitura.professores.length %> <%= leitura.professores.length === 1 ? 'professor' : 'professores' %> · <%= analise.linhas.length %> aulas</span>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <% const comFicheiro = leitura.professores.some((p) => p.ficheiro); %>
+              <tr><th>Professor</th><% if (comFicheiro) { %><th>Ficheiro</th><% } %><th>Pág.</th><th>Aulas</th><th>Tempos</th><th>Outras atividades <small class="hint">(não importadas)</small></th></tr>
+            </thead>
+            <tbody>
+              <% leitura.professores.forEach((p) => { %>
+                <tr>
+                  <td><strong><%= p.nome %></strong></td>
+                  <% if (comFicheiro) { %><td class="cell-muted"><%= p.ficheiro %></td><% } %>
+                  <td class="cell-muted"><%= p.pagina %></td>
+                  <td><%= p.aulas %></td>
+                  <td><%= p.tempos %>t</td>
+                  <td class="cell-muted"><%= p.outras.length ? p.outras.join(' · ') : '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <p class="cell-muted previa-grelha-nota">Aulas iguais seguidas (sem intervalo pelo meio) contam como uma aula de vários tempos. Coord, DT e outras notas não são aulas e não são importadas.</p>
+        <% if (leitura.avisos.length) { %>
+          <div class="alert alert-warning"><i class="ico ico-triangle-exclamation"></i><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul></div>
+        <% } %>
+      </div>
+
+      <% if (leitura.temposDiferentes) { %>
+        <%# As horas do ficheiro não são as da escola: as aulas fora dos tempos não aparecem bem na grelha %>
+        <div class="alert alert-warning previa-avisos">
+          <i class="ico ico-clock"></i>
+          <div>
+            <strong>As horas do ficheiro são diferentes dos tempos da escola.</strong>
+            <div class="previa-tempos">
+              <span><em>Ficheiro:</em> <%= leitura.tempos.filter(t => !t.intervalo).map(t => t.inicio + '–' + t.fim).join(', ') %></span>
+              <span><em>Escola:</em> <%= leitura.temposEscola.map(t => t.inicio + '–' + t.fim).join(', ') %></span>
+            </div>
+            <% if (locals.podeMudarTempos) { %>
+              Se o ficheiro está certo, use os tempos do ficheiro como horário da escola.
+              <form method="POST" action="<%= baseImportar %>/<%= tipo %>/previa" class="previa-substituir">
+                <%- camposReanalise({ aplicar_tempos: '1' }) %>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-clock-rotate-left"></i> Usar os tempos do ficheiro</button>
+              </form>
+            <% } else { %>
+              Se o ficheiro está certo, peça ao administrador da plataforma para ajustar os tempos das aulas da escola.
+            <% } %>
+          </div>
+        </div>
+      <% } %>
+    <% } %>
+
+    <% if (!ehProf && r.professoresEmFalta && r.professoresEmFalta.length && !opcoes.criarProfessores) { %>
+      <div class="alert alert-warning previa-avisos">
+        <i class="ico ico-user-plus"></i>
+        <div>
+          <strong><%= r.professoresEmFalta.length %> professor(es) do ficheiro ainda não existem na escola:</strong> <%= r.professoresEmFalta.join(', ') %>.
+          <form method="POST" action="<%= baseImportar %>/<%= tipo %>/previa" class="previa-substituir">
+            <%- camposReanalise({ criar_professores: '1' }) %>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-user-plus"></i> Criar estes professores</button>
+            <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
+          </form>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (!ehProf && r.conflitosComAtual && !opcoes.substituir) { %>
+      <%# As aulas já gravadas (ex: de uma importação anterior) chocam com o ficheiro: propor substituí-las %>
+      <div class="alert alert-warning previa-avisos">
+        <i class="ico ico-triangle-exclamation"></i>
+        <div>
+          <strong><%= r.conflitosComAtual %> linha(s) chocam com aulas que já estão gravadas</strong> em <%= r.turmasComConflito.join(', ') %>
+          (por exemplo de uma importação anterior).
+          Se este ficheiro é o novo horário destas turmas, substitua o horário atual delas: as aulas antigas das turmas do ficheiro são apagadas e trocadas pelas do ficheiro.
+          <form method="POST" action="<%= baseImportar %>/<%= tipo %>/previa" class="previa-substituir">
+            <%- camposReanalise({ substituir: '1' }) %>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-arrows-rotate"></i> Substituir o horário destas turmas</button>
+            <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
+          </form>
+        </div>
+      </div>
+    <% } %>
+
+    <% if (criacoes.length || r.aulasApagar) { %>
+      <div class="alert alert-warning previa-avisos">
+        <i class="ico ico-circle-info"></i>
+        <div>
+          <strong>Também vai acontecer:</strong>
+          <ul>
+            <% criacoes.forEach(t => { %><li><%= t %></li><% }) %>
+            <% if (r.aulasApagar) { %><li>Serão substituídas <strong><%= r.aulasApagar %> aula(s) atuais</strong> de: <%= r.turmasApagar.join(', ') %></li><% } %>
+          </ul>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="card previa-card">
+      <div class="card-header">
+        <h3>Linhas do ficheiro</h3>
+        <div class="previa-filtro" role="group" aria-label="Filtrar linhas">
+          <button type="button" class="btn btn-soft btn-sm ativo" data-filtro="todas">Todas</button>
+          <button type="button" class="btn btn-soft btn-sm" data-filtro="erro">Só erros (<%= r.erro %>)</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="table-compact previa-tabela">
+          <thead>
+            <tr>
+              <th>Linha</th>
+              <% if (ehProf) { %>
+                <th>Professor</th><th>Email</th><th>Disciplinas</th><th>Turmas</th>
+              <% } else { %>
+                <th>Turma</th><th>Dia</th><th>Horário</th><th>Disciplina</th><th>Professor</th><th>Sala</th>
+              <% } %>
+              <th>Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% analise.linhas.forEach(l => { const d = l.dados; %>
+              <tr class="previa-linha estado-<%= l.estado %>" data-estado="<%= l.estado %>">
+                <td class="cell-muted"><%= l.linha %></td>
+                <% if (ehProf) { %>
+                  <td class="cell-name"><%= d.nome || '—' %></td>
+                  <td class="cell-muted"><%= d.email || '—' %></td>
+                  <td><%= d.disciplinas || '—' %></td>
+                  <td><%= d.turmas || '—' %></td>
+                <% } else { %>
+                  <td class="cell-name"><%= d.turma || '—' %></td>
+                  <td><%= d.dia || '—' %></td>
+                  <td><%= d.inicio || '—' %><%= d.fim ? '–' + d.fim : '' %></td>
+                  <td><%= d.disciplina || '—' %></td>
+                  <td><%= d.professor || '—' %></td>
+                  <td class="cell-muted"><%= d.sala || '—' %></td>
+                <% } %>
+                <td class="previa-resultado">
+                  <span class="badge <%= classeEstado[l.estado] %>"><%= rotuloEstado[l.estado] %></span>
+                  <% if (l.erros.length) { %>
+                    <ul class="previa-msgs erro"><% l.erros.forEach(m => { %><li><%= m %></li><% }) %></ul>
+                  <% } else if (l.descricao && l.estado !== 'novo') { %>
+                    <span class="previa-desc"><%= l.descricao %></span>
+                  <% } %>
+                  <% if (l.avisos.length) { %>
+                    <ul class="previa-msgs aviso"><% l.avisos.forEach(m => { %><li><%= m %></li><% }) %></ul>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <form method="POST" action="<%= baseImportar %>/<%= tipo %>/confirmar" class="previa-confirmar">
+      <input type="hidden" name="dados" value="<%= dados %>">
+      <% Object.entries(camposFixos).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+      <% if (opcoes.criarEmFalta) { %><input type="hidden" name="criar_em_falta" value="1"><% } %>
+      <% if (opcoes.criarProfessores) { %><input type="hidden" name="criar_professores" value="1"><% } %>
+      <% if (opcoes.substituir) { %><input type="hidden" name="substituir" value="1"><% } %>
+
+      <div>
+        <% if (r.validas) { %>
+          <strong><%= r.validas %> linha(s) serão importadas.</strong>
+          <% if (r.erro) { %><span class="cell-muted">As <%= r.erro %> linha(s) com erros ficam de fora — pode corrigi-las no ficheiro e importar outra vez.</span><% } %>
+        <% } else { %>
+          <strong>Não há linhas para importar.</strong> <span class="cell-muted">Corrija os erros no ficheiro e carregue-o outra vez.</span>
+        <% } %>
+      </div>
+      <div class="previa-botoes">
+        <a href="<%= voltarImportar %>" class="btn btn-outline">Cancelar</a>
+        <button type="submit" class="btn btn-primary" <%= r.validas ? '' : 'disabled' %>
+                <% if (r.aulasApagar) { %>onclick="return confirm('Vão ser substituídas <%= r.aulasApagar %> aulas atuais. Continuar?')"<% } %>>
+          <i class="ico ico-file-import"></i> Importar <%= r.validas %> linha(s)
+        </button>
+      </div>
+    </form>
+
+<script>
+  // Filtro "Todas / Só erros"
+  document.querySelectorAll('[data-filtro]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-filtro]').forEach((b) => b.classList.toggle('ativo', b === btn));
+      document.querySelectorAll('.previa-linha').forEach((tr) => {
+        tr.hidden = btn.dataset.filtro === 'erro' && tr.dataset.estado !== 'erro';
+      });
+    });
+  });
+</script>

@@ -15,13 +15,16 @@ function filtrarBloco(lista, bloco) {
   return lista.filter((a) => (alvo === 'sem' ? !a.bloco : a.bloco === alvo));
 }
 const {
-  PERFIS, SQL_UTILIZADOR_ATIVO, verificarPalavraPasse, criarTokenApi, idDoTokenApi, bloqueado, registarFalha, limparFalhas
+  PERFIS, SQL_UTILIZADOR_ATIVO, verificarPalavraPasse, hashPalavraPasse, validarNovaPalavraPasse,
+  criarTokenApi, idDoTokenApi, bloqueado, registarFalha, limparFalhas
 } = require('../config/auth');
 const { COR_PADRAO, validarCor } = require('../config/cores');
 
 // Dados do utilizador devolvidos pela API (inclui a escola e a sua identidade: logótipo e cor)
 const dadosUtilizador = (u) => ({
   id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfil_nome: PERFIS[u.perfil],
+  // true: a palavra-passe foi definida por outra pessoa e tem de ser mudada (POST /api/palavra-passe) antes de usar a API
+  mudar_palavra_passe: Boolean(u.mudar_palavra_passe),
   escola: {
     id: u.escola_id,
     nome: u.escola_nome,
@@ -103,6 +106,10 @@ router.use(async (req, res, next) => {
     if (!conta) return erro(res, 401, 'Conta desativada, inexistente ou escola suspensa.');
     req.utilizador = conta;
     req.escolaId = conta.escola_id;
+    // Palavra-passe por mudar: só /eu e /palavra-passe respondem
+    if (conta.mudar_palavra_passe && !['/eu', '/palavra-passe'].includes(req.path)) {
+      return erro(res, 403, 'Tem de mudar a sua palavra-passe antes de continuar.', { codigo: 'mudar_palavra_passe' });
+    }
     next();
   } catch (err) {
     next(err);
@@ -111,6 +118,24 @@ router.use(async (req, res, next) => {
 
 // GET /api/eu
 router.get('/eu', (req, res) => res.json(dadosUtilizador(req.utilizador)));
+
+// POST /api/palavra-passe  { atual, nova }  ->  { utilizador }
+// Muda a própria palavra-passe (obrigatório quando utilizador.mudar_palavra_passe é true)
+router.post('/palavra-passe', async (req, res, next) => {
+  try {
+    const atual = String((req.body && req.body.atual) || '');
+    const nova = String((req.body && req.body.nova) || '');
+    const [[conta]] = await pool.query('SELECT palavra_passe FROM utilizadores WHERE id = ?', [req.utilizador.id]);
+    if (!conta || !verificarPalavraPasse(atual, conta.palavra_passe)) return erro(res, 400, 'A palavra-passe atual está incorreta.');
+    const invalida = validarNovaPalavraPasse(nova) || (nova === atual ? 'Escolha uma palavra-passe diferente da atual.' : null);
+    if (invalida) return erro(res, 400, invalida);
+
+    await pool.query('UPDATE utilizadores SET palavra_passe = ?, mudar_palavra_passe = 0 WHERE id = ?', [hashPalavraPasse(nova), req.utilizador.id]);
+    res.json({ utilizador: dadosUtilizador({ ...req.utilizador, mudar_palavra_passe: 0 }) });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---------- Consulta ----------
 
@@ -183,7 +208,7 @@ router.get('/horarios', async (req, res, next) => {
       JOIN professores p ON p.id = h.professor_id
       JOIN disciplinas d ON d.id = h.disciplina_id
       JOIN turmas t ON t.id = h.turma_id
-      WHERE h.escola_id = ?`;
+      WHERE h.escola_id = ? AND t.ano_letivo_id = (SELECT e.ano_letivo_id FROM escolas e WHERE e.id = h.escola_id)`;
     const params = [req.escolaId];
     if (professor_id) { sql += ' AND h.professor_id = ?'; params.push(professor_id); }
     if (turma_id) { sql += ` AND ${sqlDaTurma()}`; params.push(turma_id, turma_id); } // inclui as aulas juntas

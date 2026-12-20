@@ -47,6 +47,18 @@ Se a escola do utilizador estiver suspensa no painel da plataforma, responde `40
 
 Devolve o utilizador do token. Útil para validar um token guardado ao abrir a aplicação.
 
+### Palavra-passe por mudar
+
+`utilizador.mudar_palavra_passe` (no login e em `/api/eu`) é `true` quando a palavra-passe foi definida por outra pessoa: numa conta nova, ou depois de um administrador a redefinir. Enquanto for `true`, todos os pedidos exceto `GET /api/eu` e `POST /api/palavra-passe` respondem `403` com `"codigo": "mudar_palavra_passe"`, e a aplicação deve pedir uma nova palavra-passe.
+
+### `POST /api/palavra-passe`
+
+```json
+{ "atual": "••••••••", "nova": "••••••••" }
+```
+
+Resposta `200`: `{ "utilizador": { … } }` (com `mudar_palavra_passe: false`). Responde `400` se a atual estiver errada, se a nova tiver menos de 8 caracteres ou se for igual à atual.
+
 ## Consulta
 
 ### `GET /api/aulas-agora`

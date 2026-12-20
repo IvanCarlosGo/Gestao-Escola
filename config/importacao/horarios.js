@@ -20,7 +20,7 @@ function normalizarDia(texto) {
 }
 
 async function analisarHorarios(escolaId, linhas, opcoes) {
-  const cat = await catalogoEscola(escolaId);
+  const cat = await catalogoEscola(escolaId, opcoes && opcoes.anoLetivoId);
   const SLOTS_LETIVOS = letivos(await temposDaEscola(escolaId));
   const resolver = criarResolvedores(cat, opcoes);
 
@@ -166,6 +166,7 @@ async function analisarHorarios(escolaId, linhas, opcoes) {
   const aApagar = cat.horarios.filter(aSubstituir);
 
   return {
+    anoLetivo: cat.anoLetivo,
     linhas: resultado,
     turmasSubstituir: [...turmasSubstituir],
     aulasApagar: aApagar.map((h) => h.id),
@@ -188,7 +189,7 @@ async function gravarHorarios(escolaId, analise) {
   const contagem = { aulas: 0, apagadas: 0, disciplinasCriadas: 0, turmasCriadas: 0, professoresCriados: 0 };
 
   await emTransacao(async (conn) => {
-    const garantir = criarGarantidores(conn, escolaId, contagem);
+    const garantir = criarGarantidores(conn, escolaId, contagem, analise.anoLetivo);
     const profsCriados = new Map();
     const garantirProfessor = async (ref) => {
       if (ref.id) return ref.id;

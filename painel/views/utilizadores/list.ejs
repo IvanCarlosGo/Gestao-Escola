@@ -38,7 +38,10 @@
             <td><span class="person-cell"><span class="avatar avatar-sm <%= avatarCor(c.id) %>"><%= iniciais(c.nome) %></span><span class="cell-name"><%= c.nome %></span></span></td>
             <td class="cell-muted"><%= c.email %></td>
             <td>
-              <a href="/escolas/<%= c.escola_id %>" class="link-plain"><%= c.escola_sigla || c.escola_nome %></a>
+              <a href="/escolas/<%= c.escola_id %>" class="link-plain person-cell">
+                <%- include('../partials/escola-logo', { e: { id: c.escola_id, nome: c.escola_nome, sigla: c.escola_sigla, logo: c.escola_logo }, tamanho: 'sm' }) %>
+                <span><%= c.escola_sigla || c.escola_nome %></span>
+              </a>
               <% if (!c.escola_ativa) { %><span class="badge badge-danger">suspensa</span><% } %>
             </td>
             <td><span class="badge perfil-<%= c.perfil %>"><%= perfis[c.perfil] %></span></td>

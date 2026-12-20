@@ -1,0 +1,72 @@
+<%- include('../partials/inicio', {
+  pageEscola: escola,
+  pageSubtitle: 'Tempos das aulas e importação de horários de ' + (escola.sigla || escola.nome) + '.',
+  pageAction: '<a href="/escolas/' + escola.id + '" class="btn btn-outline btn-sm"><i class="ico ico-arrow-left"></i> Voltar à escola</a>'
+}) %>
+<% const base = '/escolas/' + escola.id + '/horario'; %>
+
+<%# Duas colunas em ecrãs largos: à esquerda os tempos, à direita o ano e a importação %>
+<div class="definicoes-grid">
+<div class="definicoes-lateral sem-fixar">
+
+<%# Ano letivo: as aulas importadas ficam nas turmas deste ano %>
+<div class="card settings-width settings-card">
+  <div class="card-header">
+    <h3>Ano letivo</h3>
+    <% const emVigor = anos.find(a => a.em_vigor); %>
+    <% if (emVigor) { %><span class="badge badge-neutral">Em vigor: <%= emVigor.nome %></span><% } %>
+  </div>
+  <form method="GET" action="<%= base %>" class="painel-ano">
+    <label for="anoHorario">Importar e consultar o horário de</label>
+    <select id="anoHorario" name="ano" data-sem-pesquisa onchange="this.form.submit()">
+      <% anos.forEach(a => { %>
+        <option value="<%= a.id %>" <%= a.id === anoLetivo.id ? 'selected' : '' %>>
+          <%= a.nome %><%= a.em_vigor ? ' (em vigor)' : '' %> · <%= a.turmas %> turmas, <%= a.aulas %> aulas
+        </option>
+      <% }) %>
+    </select>
+    <noscript><button type="submit" class="btn btn-outline btn-sm">Mudar</button></noscript>
+  </form>
+  <p class="card-intro">
+    Cada ano letivo tem as suas turmas e o seu horário. Os anos criam-se e põem-se em vigor nas <a href="/escolas/<%= escola.id %>/definicoes#anos-letivos">Definições da escola</a>.
+    <% if (!anoLetivo.em_vigor) { %><br><strong>Atenção:</strong> <%= anoLetivo.nome %> não é o ano em vigor: a aplicação móvel só usa este horário quando ele for posto em vigor.<% } %>
+  </p>
+</div>
+
+<%# Inserir horários: o mesmo importador do site, para o ano escolhido %>
+<div class="card settings-width settings-card import-card" id="importar-horarios">
+  <div class="card-header">
+    <h3>Inserir horários · <%= anoLetivo.nome %></h3>
+  </div>
+  <p class="card-intro">O horário de cada professor, no formato do horário impresso da escola: um bloco por professor, com as horas nas linhas e os dias nas colunas. Aceita o <strong>Excel</strong> ou o <strong>PDF</strong>, com um ou vários professores.</p>
+  <%- include('../../../views/partials/importar-horarios-form', {
+    baseImportar: base + '/importar',
+    camposFixos: { ano_letivo_id: anoLetivo.id },
+    qsModelo: '?ano=' + anoLetivo.id
+  }) %>
+</div>
+
+</div>
+
+<div class="definicoes-principal">
+<%# Tempos das aulas da escola (valem para todos os anos); só se alteram aqui, no painel %>
+<%- include('../../../views/partials/tempos-escola', { acaoTempos: base + '/tempos?ano=' + anoLetivo.id, podeEditar: true }) %>
+</div>
+</div>
+
+<script src="/js/pesquisa-select.js"></script>
+<script>
+  // Mostra o nome do(s) ficheiro(s) escolhido(s)
+  document.querySelectorAll('.ficheiro-campo input[type="file"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const ajuda = input.parentElement.querySelector('.ficheiro-ajuda');
+      const n = input.files.length;
+      if (n) {
+        ajuda.textContent = n === 1 ? input.files[0].name : `${n} ficheiros: ${[...input.files].map((f) => f.name).join(', ')}`;
+        input.parentElement.classList.add('com-ficheiro');
+      }
+    });
+  });
+</script>
+
+<%- include('../partials/fim') %>

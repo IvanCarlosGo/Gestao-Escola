@@ -24,7 +24,7 @@ function normalizarConta(body) {
 
 async function criarConta(escolaId, conta) {
   const [r] = await pool.query(
-    'INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, perfil, ativo) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, mudar_palavra_passe, perfil, ativo) VALUES (?, ?, ?, ?, 1, ?, ?)',
     [escolaId, conta.nome, conta.email, hashPalavraPasse(conta.palavra_passe), conta.perfil, conta.ativo]
   );
   return r.insertId;

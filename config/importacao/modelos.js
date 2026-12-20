@@ -127,14 +127,12 @@ function blocoHorario(f, r, { escola, professor, anoLetivo, tempos }) {
   return l + 3; // duas linhas em branco entre horários
 }
 
-async function gerarModeloGrelha(escolaId, corEscola) {
-  const cat = await catalogoEscola(escolaId);
+async function gerarModeloGrelha(escolaId, corEscola, anoLetivoId) {
+  const cat = await catalogoEscola(escolaId, anoLetivoId);
   const tempos = await temposDaEscola(escolaId);
   const [[escola]] = await pool.query('SELECT nome FROM escolas WHERE id = ?', [escolaId]);
   const ordenar = (arr) => [...arr].sort((a, b) => a.localeCompare(b, 'pt'));
-  const agora = new Date();
-  const ano = agora.getMonth() >= 6 ? agora.getFullYear() : agora.getFullYear() - 1; // o ano letivo começa no verão
-  const anoLetivo = `${ano}/${ano + 1}`;
+  const anoLetivo = cat.anoLetivo.nome;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = MARCA.nome;
@@ -161,7 +159,7 @@ async function gerarModeloGrelha(escolaId, corEscola) {
     '',
     'Regras:',
     '• O nome do professor é obrigatório (campo "Professor"). Os outros campos do cabeçalho são só informativos.',
-    '• Não altere as horas nem os dias da grelha: as horas são os tempos da escola (Definições).',
+    '• Não altere as horas nem os dias da grelha: as horas são os tempos da escola.',
     `• Tempos da escola: ${letivos(tempos).map((t) => `${t.inicio}–${t.fim}`).join(', ')}.`,
     '• Também pode carregar o PDF deste horário (exportado do Excel/Word); fotografias e digitalizações não servem.',
     '',
@@ -177,10 +175,10 @@ async function gerarModeloGrelha(escolaId, corEscola) {
   return wb;
 }
 
-async function gerarModelo(escolaId, tipo, corEscola) {
-  if (tipo === 'horarios') return gerarModeloGrelha(escolaId, corEscola);
+async function gerarModelo(escolaId, tipo, corEscola, anoLetivoId = null) {
+  if (tipo === 'horarios') return gerarModeloGrelha(escolaId, corEscola, anoLetivoId);
   const cor = corEscola || COR_PADRAO;
-  const cat = await catalogoEscola(escolaId);
+  const cat = await catalogoEscola(escolaId, anoLetivoId);
   const ordenar = (arr) => [...arr].sort((a, b) => a.localeCompare(b, 'pt'));
   const wb = new ExcelJS.Workbook();
   wb.creator = MARCA.nome;

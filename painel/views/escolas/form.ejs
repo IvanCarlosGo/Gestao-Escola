@@ -87,8 +87,7 @@
           </div>
           <div class="form-group full">
             <label>Palavra-passe inicial <span class="req">*</span></label>
-            <input type="text" name="admin_palavra_passe" minlength="8" autocomplete="new-password" id="adminPass">
-            <span class="hint">Mínimo 8 caracteres. Entregue-a ao administrador e peça-lhe para a alterar em Definições. <a href="#" id="gerarPass">Gerar uma</a></span>
+            <%- include('../../../views/partials/campo-palavra-passe', { nome: 'admin_palavra_passe', obrigatorio: false, id: 'adminPass' }) %>
           </div>
         </div>
       </div>
@@ -173,12 +172,6 @@
       };
       criar.addEventListener('change', atualizar);
       atualizar();
-      document.getElementById('gerarPass').addEventListener('click', (e) => {
-        e.preventDefault();
-        const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-        const aleatorio = crypto.getRandomValues(new Uint32Array(12));
-        document.getElementById('adminPass').value = Array.from(aleatorio, (n) => letras[n % letras.length]).join('');
-      });
     }
   })();
 </script>

@@ -1,0 +1,165 @@
+<%- include('../partials/inicio', {
+  pageEscola: escola,
+  pageSubtitle: 'Anos letivos e formatação de dados de ' + (escola.sigla || escola.nome) + '. Os tempos das aulas estão em Horário.',
+  pageAction: '<a href="/escolas/' + escola.id + '/horario" class="btn btn-outline btn-sm"><i class="ico ico-calendar"></i> Horário</a> '
+    + '<a href="/escolas/' + escola.id + '" class="btn btn-outline btn-sm"><i class="ico ico-arrow-left"></i> Voltar à escola</a>'
+}) %>
+<% const base = '/escolas/' + escola.id + '/definicoes'; %>
+
+<%# Duas colunas em ecrãs largos: à esquerda os anos letivos, à direita formatar dados %>
+<div class="definicoes-grid">
+<div class="definicoes-lateral sem-fixar">
+
+<%# Formatar dados: para testes e validação. Utilizadores, escola, anos letivos e tempos nunca são apagados. %>
+<div class="card settings-width settings-card card-perigo" id="formatar">
+  <div class="card-header">
+    <h3><i class="ico ico-triangle-exclamation"></i> Formatar dados</h3>
+    <span class="badge badge-muted">Testes e validação</span>
+  </div>
+  <p class="tempos-intro">
+    Apaga os dados escolhidos desta escola para recomeçar os testes. <strong>Não pode ser desfeito.</strong>
+    As contas de utilizador, os dados da escola, os anos letivos e os tempos do horário não são apagados.
+  </p>
+  <form method="POST" action="<%= base %>/formatar" id="formFormatar">
+    <div class="formatar-opcoes">
+      <% const contagens = {
+           faltas: contagem.faltas + ' faltas',
+           horarios: contagem.horarios + ' aulas',
+           professores: contagem.professores + ' professores',
+           turmas: contagem.turmas + ' turmas, ' + contagem.disciplinas + ' disciplinas'
+         }; %>
+      <% Object.entries(partesFormatar).forEach(([chave, nome]) => { %>
+        <label class="formatar-opcao">
+          <input type="checkbox" name="partes" value="<%= chave %>" checked>
+          <span><%= nome %></span>
+          <span class="cell-muted"><%= contagens[chave] %></span>
+        </label>
+      <% }) %>
+    </div>
+    <div class="form-group">
+      <label for="confirmacaoFormatar">Para confirmar, escreva <strong>FORMATAR</strong></label>
+      <input type="text" id="confirmacaoFormatar" name="confirmacao" autocomplete="off" required pattern="[Ff][Oo][Rr][Mm][Aa][Tt][Aa][Rr]">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-perigo" id="botaoFormatar" disabled><i class="ico ico-eraser"></i> Formatar dados</button>
+    </div>
+  </form>
+</div>
+
+</div>
+
+<div class="definicoes-principal">
+
+<%# Anos letivos: cada um com as suas turmas e o seu horário. O em vigor é o da app móvel e das aulas a decorrer %>
+<% const emVigor = anos.find(a => a.em_vigor); %>
+<div class="card settings-width settings-card" id="anos-letivos">
+  <div class="card-header">
+    <h3>Anos letivos</h3>
+    <% if (emVigor) { %><span class="badge badge-neutral">Em vigor: <%= emVigor.nome %></span><% } %>
+  </div>
+  <p class="card-intro">Cada ano letivo tem as suas turmas e o seu horário. Professores, disciplinas e faltas são da escola e servem para todos os anos. O ano <strong>em vigor</strong> é o que a aplicação móvel, as aulas a decorrer e o site da escola usam; no site, a escola pode consultar os outros anos.</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Ano</th><th>Datas</th><th>Turmas</th><th>Aulas</th><th class="th-actions">Ações</th></tr></thead>
+      <tbody>
+        <% anos.forEach(a => { %>
+          <tr>
+            <td>
+              <strong><%= a.nome %></strong>
+              <% if (a.em_vigor) { %><span class="badge badge-success">Em vigor</span><% } %>
+            </td>
+            <td class="cell-muted">
+              <form method="POST" action="<%= base %>/anos-letivos/<%= a.id %>?_method=PUT" class="ano-datas">
+                <input type="date" name="inicio" value="<%= a.inicio %>" required aria-label="Início de <%= a.nome %>">
+                <span>a</span>
+                <input type="date" name="fim" value="<%= a.fim %>" required aria-label="Fim de <%= a.nome %>">
+                <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Guardar as datas"><i class="ico ico-floppy-disk"></i></button>
+              </form>
+            </td>
+            <td><%= a.turmas %></td>
+            <td><%= a.aulas %></td>
+            <td class="th-actions">
+              <div class="actions-cell" style="justify-content: flex-end;">
+                <a href="/escolas/<%= escola.id %>/horario?ano=<%= a.id %>" class="btn btn-outline btn-sm btn-icon" title="Horário deste ano (importar e consultar)" aria-label="Horário de <%= a.nome %>"><i class="ico ico-calendar"></i></a>
+                <% if (!a.em_vigor) { %>
+                  <form method="POST" action="<%= base %>/anos-letivos/<%= a.id %>/vigor"
+                        data-confirm="Pôr <%= a.nome %> em vigor? A aplicação móvel e as aulas a decorrer passam a usar as turmas e o horário deste ano.">
+                    <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Pôr em vigor" aria-label="Pôr <%= a.nome %> em vigor"><i class="ico ico-calendar-check"></i></button>
+                  </form>
+                  <% if (a.turmas === 0) { %>
+                    <form method="POST" action="<%= base %>/anos-letivos/<%= a.id %>?_method=DELETE" data-confirm="Eliminar o ano letivo <%= a.nome %>?">
+                      <button type="submit" class="btn btn-danger-ghost btn-sm btn-icon" title="Eliminar"><i class="ico ico-trash-can"></i></button>
+                    </form>
+                  <% } %>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <form method="POST" action="<%= base %>/anos-letivos" class="password-form">
+    <h4>Novo ano letivo</h4>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Ano letivo <span class="req">*</span></label>
+        <input type="text" name="nome" value="<%= novoAno.nome %>" placeholder="2026/2027" pattern="\d{4}/\d{4}" required>
+      </div>
+      <div class="form-group">
+        <label>Copiar as turmas de</label>
+        <select name="copiar_de" data-sem-pesquisa>
+          <option value="">Não copiar (começar sem turmas)</option>
+          <% anos.forEach(a => { %>
+            <option value="<%= a.id %>" <%= a.em_vigor ? 'selected' : '' %>><%= a.nome %> (<%= a.turmas %> turmas)</option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Início <span class="req">*</span></label>
+        <input type="date" name="inicio" value="<%= novoAno.inicio %>" required>
+      </div>
+      <div class="form-group">
+        <label>Fim <span class="req">*</span></label>
+        <input type="date" name="fim" value="<%= novoAno.fim %>" required>
+      </div>
+      <div class="form-group full">
+        <div class="checkbox-row">
+          <input type="checkbox" id="copiarHorario" name="copiar_horario" value="1">
+          <label for="copiarHorario">Copiar também o horário (as aulas de cada turma), para o ajustar depois</label>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="emVigor" name="em_vigor" value="1">
+          <label for="emVigor">Pôr já em vigor (senão, fica a preparar e o ano atual continua em vigor)</label>
+        </div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary"><i class="ico ico-plus"></i> Criar ano letivo</button>
+    </div>
+  </form>
+</div>
+
+</div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById('formFormatar');
+    const caixa = document.getElementById('confirmacaoFormatar');
+    const botao = document.getElementById('botaoFormatar');
+    const marcadas = () => form.querySelectorAll('input[name="partes"]:checked').length;
+    const atualizar = () => {
+      botao.disabled = caixa.value.trim().toUpperCase() !== 'FORMATAR' || !marcadas();
+    };
+    form.addEventListener('input', atualizar);
+    form.addEventListener('change', atualizar);
+    form.addEventListener('submit', (e) => {
+      if (!confirm('Apagar definitivamente os dados escolhidos desta escola? Esta ação não pode ser desfeita.')) e.preventDefault();
+    });
+  })();
+</script>
+
+<%- include('../partials/fim') %>

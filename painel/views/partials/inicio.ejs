@@ -57,9 +57,15 @@
       </header>
 
       <div class="page-header">
-        <div>
-          <h1><%= pageTitle %></h1>
-          <% if (typeof pageSubtitle !== 'undefined' && pageSubtitle) { %><p><%= pageSubtitle %></p><% } %>
+        <%# pageEscola: páginas de uma escola mostram o logótipo dela ao lado do título %>
+        <div class="<%= typeof pageEscola !== 'undefined' && pageEscola ? 'page-header-escola' : '' %>">
+          <% if (typeof pageEscola !== 'undefined' && pageEscola) { %>
+            <%- include('escola-logo', { e: pageEscola, tamanho: 'md' }) %>
+          <% } %>
+          <div>
+            <h1><%= pageTitle %></h1>
+            <% if (typeof pageSubtitle !== 'undefined' && pageSubtitle) { %><p><%= pageSubtitle %></p><% } %>
+          </div>
         </div>
         <% if (typeof pageAction !== 'undefined' && pageAction) { %>
           <div class="page-header-actions"><%- pageAction %></div>

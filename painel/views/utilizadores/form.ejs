@@ -48,8 +48,7 @@
           <%= conta.id ? 'Nova palavra-passe' : 'Palavra-passe' %>
           <%- conta.id ? '<span class="hint">(deixe em branco para manter a atual)</span>' : '<span class="req">*</span>' %>
         </label>
-        <input type="text" name="palavra_passe" id="palavraPasse" minlength="8" autocomplete="new-password" <%= conta.id ? '' : 'required' %>>
-        <span class="hint">Mínimo 8 caracteres. <a href="#" id="gerarPass">Gerar uma</a></span>
+        <%- include('../../../views/partials/campo-palavra-passe', { nome: 'palavra_passe', obrigatorio: !conta.id }) %>
       </div>
 
       <div class="form-group full">
@@ -66,14 +65,5 @@
     </div>
   </form>
 </div>
-
-<script>
-  document.getElementById('gerarPass').addEventListener('click', (e) => {
-    e.preventDefault();
-    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-    const aleatorio = crypto.getRandomValues(new Uint32Array(12));
-    document.getElementById('palavraPasse').value = Array.from(aleatorio, (n) => letras[n % letras.length]).join('');
-  });
-</script>
 
 <%- include('../partials/fim') %>

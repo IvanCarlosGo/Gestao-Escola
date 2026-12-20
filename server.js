@@ -6,8 +6,9 @@ const methodOverride = require('method-override');
 
 const { waitForDatabase } = require('./config/db');
 const { iniciais, avatarCor, MOTIVOS_FALTA, dataCurta, dataNumerica, anoLetivoAtual } = require('./config/ui');
-const { carregarUtilizador, exigirLogin, verificarPermissao, prepararUtilizadores } = require('./config/auth');
+const { carregarUtilizador, exigirLogin, exigirPalavraPasseNova, verificarPermissao, prepararUtilizadores } = require('./config/auth');
 const { migrar } = require('./config/migracoes');
+const { carregarAnoLetivo } = require('./config/anosLetivos');
 const { MARCA } = require('./config/marca');
 const { FALTAS_POR_DIA, diasDeFalta, equivalenciaDias, ORIGENS_FALTA, nomeOrigem } = require('./config/faltas');
 const { INICIO_TARDE } = require('./config/horarioSlots');
@@ -80,6 +81,8 @@ app.use((req, res, next) => {
 app.use(carregarUtilizador);
 app.use('/', authRoutes);
 app.use(exigirLogin);
+app.use(exigirPalavraPasseNova);
+app.use(carregarAnoLetivo);
 app.use(verificarPermissao);
 
 // Rotas

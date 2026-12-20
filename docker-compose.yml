@@ -57,6 +57,8 @@ services:
         condition: service_healthy
     environment:
       PAINEL_PORT: 8080
+      # Endereço do site das escolas, para o botão "Gerir escola" (por omissão: o mesmo anfitrião, porta 3000)
+      SITE_URL: ${SITE_URL:-}
       TZ: ${TZ:-Atlantic/Cape_Verde}
       SESSION_SECRET: ${SESSION_SECRET:-}
       PAINEL_EMAIL: ${PAINEL_EMAIL:-}

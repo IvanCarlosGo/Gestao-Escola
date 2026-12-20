@@ -31,7 +31,7 @@ router.get('/', async (req, res, next) => {
     const { escola_id, perfil, q } = req.query;
     let sql = `
       SELECT u.id, u.nome, u.email, u.perfil, u.ativo, u.criado_em, u.escola_id,
-        e.nome AS escola_nome, e.sigla AS escola_sigla, e.ativo AS escola_ativa
+        e.nome AS escola_nome, e.sigla AS escola_sigla, e.logo AS escola_logo, e.ativo AS escola_ativa
       FROM utilizadores u JOIN escolas e ON e.id = u.escola_id WHERE 1 = 1`;
     const params = [];
     if (escola_id) { sql += ' AND u.escola_id = ?'; params.push(escola_id); }
@@ -108,7 +108,8 @@ router.put('/:id', async (req, res, next) => {
       [escola.id, conta.nome, conta.email, conta.perfil, conta.ativo, conta.id]
     );
     if (conta.palavra_passe) {
-      await pool.query('UPDATE utilizadores SET palavra_passe = ? WHERE id = ?', [hashPalavraPasse(conta.palavra_passe), conta.id]);
+      // Redefinida no painel: o utilizador tem de a mudar ao entrar
+      await pool.query('UPDATE utilizadores SET palavra_passe = ?, mudar_palavra_passe = 1 WHERE id = ?', [hashPalavraPasse(conta.palavra_passe), conta.id]);
     }
     voltar(res, destinoDepois(req.body, escola.id), 'success', `Conta de ${conta.nome} atualizada.`);
   } catch (err) {

@@ -50,8 +50,7 @@
                 <label>
                   Palavra-passe <%- conta.id ? '<span class="hint">(deixe em branco para manter a atual)</span>' : '<span class="req">*</span>' %>
                 </label>
-                <input type="password" name="palavra_passe" minlength="8" autocomplete="new-password" <%= conta.id ? '' : 'required' %>>
-                <span class="hint">Mínimo 8 caracteres.</span>
+                <%- include('../partials/campo-palavra-passe', { nome: 'palavra_passe', obrigatorio: !conta.id }) %>
               </div>
             </div>
 

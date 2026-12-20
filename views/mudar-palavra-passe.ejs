@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <%- include('partials/head') %>
+</head>
+<body class="login-body login-marca">
+  <main class="login-wrap">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="<%= marca.simbolo %>" alt="" class="login-simbolo" width="64" height="64">
+        <h1>Escolha a sua palavra-passe</h1>
+        <p>Olá, <%= utilizador.nome %>. A sua palavra-passe foi definida por outra pessoa: antes de continuar, escolha uma só sua.</p>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
+      <% } %>
+
+      <form method="POST" action="/mudar-palavra-passe" class="login-form">
+        <input type="text" name="email" value="<%= utilizador.email %>" autocomplete="username" hidden>
+
+        <div class="form-group">
+          <label for="nova">Nova palavra-passe</label>
+          <input type="password" id="nova" name="nova" minlength="8" autocomplete="new-password" required autofocus>
+          <span class="hint">Mínimo 8 caracteres, diferente da atual.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="confirmar">Confirmar a nova palavra-passe</label>
+          <input type="password" id="confirmar" name="confirmar" minlength="8" autocomplete="new-password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="ico ico-lock"></i> Guardar e continuar
+        </button>
+      </form>
+
+      <form method="POST" action="/logout" class="login-foot">
+        <button type="submit" class="link-button">Sair sem mudar</button>
+      </form>
+    </div>
+    <p class="login-slogan"><%= marca.slogan %></p>
+  </main>
+</body>
+</html>

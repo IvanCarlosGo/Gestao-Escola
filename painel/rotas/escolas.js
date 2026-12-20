@@ -6,6 +6,13 @@ const { SQL_ESCOLAS_RESUMO } = require('./visao-geral');
 const { guardarLogo, apagarLogo } = require('../logo');
 const { validarConta, normalizarConta, criarConta } = require('../contas');
 const { COR_PADRAO, CORES_SUGERIDAS, validarCor } = require('../../config/cores');
+const { criarAcessoPlataforma } = require('../../config/auth');
+
+// Endereço do site das escolas: SITE_URL, ou o mesmo anfitrião do painel na porta do site (3000)
+function enderecoSite(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '');
+  return `${req.protocol}://${req.hostname}:${process.env.SITE_PORT || 3000}`;
+}
 
 const voltar = (res, destino, chave, msg) => res.redirect(`${destino}${destino.includes('?') ? '&' : '?'}${chave}=${encodeURIComponent(msg)}`);
 const naoEncontrada = (res) => res.status(404).render('404', { pageTitle: 'Não encontrada', activePage: 'escolas' });
@@ -107,9 +114,11 @@ router.get('/:id', async (req, res, next) => {
     const [[dados]] = await pool.query(
       `SELECT
         (SELECT COUNT(*) FROM disciplinas WHERE escola_id = ?) AS disciplinas,
-        (SELECT COUNT(*) FROM horarios WHERE escola_id = ?) AS aulas,
+        (SELECT COUNT(*) FROM horarios h JOIN turmas t ON t.id = h.turma_id
+          WHERE h.escola_id = ? AND t.ano_letivo_id = (SELECT ano_letivo_id FROM escolas WHERE id = h.escola_id)) AS aulas,
+        (SELECT a.nome FROM escolas e JOIN anos_letivos a ON a.id = e.ano_letivo_id WHERE e.id = ?) AS ano_nome,
         (SELECT COUNT(*) FROM faltas WHERE escola_id = ?) AS faltas_total`,
-      [escola.id, escola.id, escola.id]
+      [escola.id, escola.id, escola.id, escola.id]
     );
 
     res.render('escolas/show', {
@@ -164,6 +173,20 @@ router.put('/:id', async (req, res, next) => {
 });
 
 // SUSPENDER / REATIVAR (ação rápida)
+// GERIR A ESCOLA: abre o site da escola com as permissões de administrador da escola (código de uso único)
+router.post('/:id/gerir', async (req, res, next) => {
+  try {
+    const [[escola]] = await pool.query('SELECT id, nome FROM escolas WHERE id = ?', [req.params.id]);
+    if (!escola) return res.status(404).render('404', { pageTitle: 'Escola não encontrada', activePage: 'escolas' });
+    const voltar = `${req.protocol}://${req.get('host')}/escolas/${escola.id}`;
+    const codigo = await criarAcessoPlataforma(req.admin.id, escola.id, voltar);
+    console.log(`[plataforma] ${req.admin.email} entrou na gestão da escola ${escola.id}`);
+    res.redirect(`${enderecoSite(req)}/plataforma/entrar?codigo=${encodeURIComponent(codigo)}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:id/estado', async (req, res, next) => {
   try {
     const [[escola]] = await pool.query('SELECT id, nome, ativo FROM escolas WHERE id = ?', [req.params.id]);

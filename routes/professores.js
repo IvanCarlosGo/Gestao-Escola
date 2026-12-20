@@ -28,9 +28,9 @@ function toArray(value) {
   return Array.isArray(value) ? value : [value];
 }
 
-async function getCatalogo(escolaId) {
+async function getCatalogo(escolaId, anoLetivoId) {
   const [disciplinas] = await pool.query('SELECT id, nome FROM disciplinas WHERE escola_id = ? ORDER BY nome ASC', [escolaId]);
-  const [turmas] = await pool.query('SELECT id, nome FROM turmas WHERE escola_id = ? ORDER BY nome ASC', [escolaId]);
+  const [turmas] = await pool.query('SELECT id, nome FROM turmas WHERE escola_id = ? AND ano_letivo_id = ? ORDER BY nome ASC', [escolaId, anoLetivoId]);
   return { disciplinas, turmas };
 }
 
@@ -56,7 +56,7 @@ async function syncDisciplinas(escolaId, professorId, disciplinaIds) {
 }
 
 async function renderForm(req, res, professor, selecionadas, error) {
-  const catalogo = await getCatalogo(req.escolaId);
+  const catalogo = await getCatalogo(req.escolaId, req.anoLetivoId);
   res.render('professores/form', {
     pageTitle: professor.id ? 'Editar Professor' : 'Novo Professor',
     activePage: 'professores',
@@ -84,11 +84,11 @@ router.get('/', async (req, res, next) => {
            WHERE pd.professor_id = p.id) AS disciplinas,
         (SELECT GROUP_CONCAT(t.nome ORDER BY t.nome SEPARATOR ', ')
            FROM professor_turmas pt JOIN turmas t ON t.id = pt.turma_id
-           WHERE pt.professor_id = p.id) AS turmas
+           WHERE pt.professor_id = p.id AND t.ano_letivo_id = ?) AS turmas
       FROM professores p
       WHERE p.escola_id = ?
     `;
-    const params = [req.escolaId];
+    const params = [req.anoLetivoId, req.escolaId];
 
     if (termo) {
       sql += ` AND (p.nome LIKE ? OR p.email LIKE ?
@@ -204,8 +204,8 @@ router.get('/:id', async (req, res, next) => {
     const [turmas] = await pool.query(
       `SELECT t.* FROM turmas t
        JOIN professor_turmas pt ON pt.turma_id = t.id
-       WHERE pt.professor_id = ? ORDER BY t.nome`,
-      [professor.id]
+       WHERE pt.professor_id = ? AND t.ano_letivo_id = ? ORDER BY t.nome`,
+      [professor.id, req.anoLetivoId]
     );
     const [faltas] = await pool.query(
       'SELECT * FROM faltas WHERE professor_id = ? ORDER BY data_falta DESC, id DESC',
@@ -216,8 +216,8 @@ router.get('/:id', async (req, res, next) => {
        FROM horarios h
        JOIN disciplinas d ON d.id = h.disciplina_id
        JOIN turmas t ON t.id = h.turma_id
-       WHERE h.professor_id = ?`,
-      [professor.id]
+       WHERE h.professor_id = ? AND t.ano_letivo_id = ?`,
+      [professor.id, req.anoLetivoId]
     );
     // Aulas juntas (várias turmas ao mesmo tempo): todas as turmas da aula
     const juntas = await juntasDe(horarios.map((h) => h.id));
@@ -238,7 +238,7 @@ router.get('/:id', async (req, res, next) => {
     const { grelha, blocosOcupados, totalBlocos } = montarGrelha(horarios, tempos);
 
     // Opções do modal da grelha: as turmas e disciplinas do professor aparecem primeiro
-    const catalogo = await getCatalogo(req.escolaId);
+    const catalogo = await getCatalogo(req.escolaId, req.anoLetivoId);
     const idsTurmas = [...new Set([...turmas, ...turmasHorario].map((t) => t.id))];
     const idsDisciplinas = disciplinas.map((d) => d.id);
     const opcoesHorario = {

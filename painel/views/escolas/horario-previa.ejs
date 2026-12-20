@@ -1,0 +1,15 @@
+<%- include('../partials/inicio', {
+  pageEscola: escola,
+  pageSubtitle: 'Ano letivo ' + anoLetivo.nome + '. Ainda nada foi gravado: confira as linhas e confirme a importação.'
+}) %>
+<% const base = '/escolas/' + escola.id + '/horario'; %>
+
+<%- include('../../../views/partials/importar-previa', {
+  baseImportar: base + '/importar',
+  voltarImportar: base + '?ano=' + anoLetivo.id + '#importar-horarios',
+  linkTempos: base + '?ano=' + anoLetivo.id + '#horario-escola',
+  podeMudarTempos: true,
+  camposFixos: { ano_letivo_id: anoLetivo.id }
+}) %>
+
+<%- include('../partials/fim') %>

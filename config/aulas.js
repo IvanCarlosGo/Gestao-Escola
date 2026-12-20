@@ -1,4 +1,4 @@
-// Aulas a decorrer num dado momento, segundo o horário (usado pelo Dashboard e pela API)
+// Aulas a decorrer num dado momento, segundo o horário do ano letivo em vigor (usado pelo Dashboard e pela API)
 const { pool } = require('./db');
 const { DIA_SEMANA_JS } = require('./horarioSlots');
 const { sqlNomeTurmas } = require('./turmasJuntas');
@@ -28,6 +28,7 @@ async function aulasAgora(escolaId, agora = new Date()) {
        JOIN disciplinas d ON d.id = h.disciplina_id
        JOIN turmas t ON t.id = h.turma_id
        WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio <= ? AND h.hora_fim > ?
+         AND t.ano_letivo_id = (SELECT e.ano_letivo_id FROM escolas e WHERE e.id = h.escola_id)
        ORDER BY p.nome ASC`,
       [hoje, escolaId, diaKey, hora, hora]
     );
@@ -36,7 +37,8 @@ async function aulasAgora(escolaId, agora = new Date()) {
       const [[proxima]] = await pool.query(
         `SELECT MIN(h.hora_inicio) AS hora_inicio
          FROM horarios h JOIN professores p ON p.id = h.professor_id AND p.ativo = 1
-         WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio > ?`,
+         JOIN turmas t ON t.id = h.turma_id
+         WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio > ? AND t.ano_letivo_id = (SELECT e.ano_letivo_id FROM escolas e WHERE e.id = h.escola_id)`,
         [escolaId, diaKey, hora]
       );
       proximaAula = proxima && proxima.hora_inicio ? proxima : null;

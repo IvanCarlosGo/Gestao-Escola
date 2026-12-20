@@ -5,7 +5,7 @@ const {
 
 // Cada linha fica com: estado (novo | atualizar | ignorada | erro), mensagens e o plano do que fazer
 async function analisarProfessores(escolaId, linhas, opcoes) {
-  const cat = await catalogoEscola(escolaId);
+  const cat = await catalogoEscola(escolaId, opcoes && opcoes.anoLetivoId);
   const resolver = criarResolvedores(cat, opcoes);
 
   const porEmail = new Map(cat.professores.filter((p) => p.email).map((p) => [p.email.toLowerCase(), p]));
@@ -75,6 +75,7 @@ async function analisarProfessores(escolaId, linhas, opcoes) {
   const novas = (campo) => [...new Set(validas.flatMap((r) => r.plano[campo]).filter((x) => x.nova).map((x) => x.nome))];
 
   return {
+    anoLetivo: cat.anoLetivo,
     linhas: resultado,
     resumo: { ...contarEstados(resultado), novasDisciplinas: novas('disciplinas'), novasTurmas: novas('turmas') }
   };
@@ -84,7 +85,7 @@ async function gravarProfessores(escolaId, analise) {
   const contagem = { criados: 0, atualizados: 0, disciplinasCriadas: 0, turmasCriadas: 0 };
 
   await emTransacao(async (conn) => {
-    const garantir = criarGarantidores(conn, escolaId, contagem);
+    const garantir = criarGarantidores(conn, escolaId, contagem, analise.anoLetivo);
 
     for (const { plano } of analise.linhas.filter((r) => r.plano)) {
       let id = plano.id;

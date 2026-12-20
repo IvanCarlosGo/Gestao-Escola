@@ -8,7 +8,7 @@
     <%- include('partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('partials/topbar', { pageSubtitle: 'A sua conta e informações do sistema.' }) %>
+      <%- include('partials/topbar', { pageSubtitle: 'A sua conta.' }) %>
 
       <main class="content-body">
 
@@ -19,10 +19,11 @@
           <div class="alert alert-danger settings-width"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
+        <%# Só a conta: anos letivos, tempos das aulas e formatar dados são geridos no painel da plataforma %>
         <div class="card settings-width settings-card">
           <div class="card-header"><h3>A minha conta</h3></div>
           <div class="list-row">
-            <span class="avatar avatar-md <%= avatarCor(utilizador.id) %>"><%= iniciais(utilizador.nome) %></span>
+            <span class="avatar avatar-md <%= avatarCor(utilizador.id || utilizador.email) %>"><%= iniciais(utilizador.nome) %></span>
             <span class="list-row-info">
               <strong><%= utilizador.nome %></strong>
               <span><%= utilizador.email %></span>
@@ -30,6 +31,9 @@
             <span class="badge <%= ehAdmin ? 'badge-neutral' : 'badge-muted' %>"><%= nomePerfil %></span>
           </div>
 
+          <% if (typeof modoPlataforma !== 'undefined' && modoPlataforma) { %>
+            <p class="cell-muted" style="margin-top: 12px;">Entrou pelo painel da plataforma. A sua conta e as definições da escola (anos letivos, tempos das aulas, formatar dados) gerem-se no painel.</p>
+          <% } else { %>
           <form method="POST" action="/configuracoes/palavra-passe" class="password-form">
             <h4>Alterar palavra-passe</h4>
             <div class="form-grid">
@@ -50,227 +54,12 @@
               <button type="submit" class="btn btn-primary"><i class="ico ico-key"></i> Alterar palavra-passe</button>
             </div>
           </form>
-        </div>
-
-        <div class="card settings-width settings-card">
-          <div class="card-header"><h3>Escola</h3></div>
-          <div class="form-grid">
-            <div class="form-group full">
-              <label>Nome da escola</label>
-              <input type="text" value="<%= escola.nome %>" disabled>
-            </div>
-            <div class="form-group">
-              <label>Ano letivo</label>
-              <input type="text" value="<%= anoLetivoAtual() %>" disabled>
-            </div>
-            <div class="form-group">
-              <label>Fuso horário</label>
-              <input type="text" value="<%= fusoHorario %>" disabled>
-            </div>
-          </div>
-          <% if (ehAdmin) { %>
-            <div class="settings-section">
-              <div>
-                <h4>Utilizadores</h4>
-                <p>Criar contas, definir perfis e redefinir palavras-passe.</p>
-              </div>
-              <a href="/utilizadores" class="btn btn-outline btn-sm">Gerir utilizadores</a>
-            </div>
           <% } %>
         </div>
-
-        <%# Tempos do horário diário: usados na grelha de horários, na importação e na aplicação móvel %>
-        <% const linhasTempos = locals.temposEnviados || tempos; %>
-        <div class="card settings-width settings-card" id="horario-escola">
-          <div class="card-header">
-            <h3>Horário da escola</h3>
-            <span class="badge <%= modeloAtual ? 'badge-muted' : 'badge-neutral' %>"><%= modeloAtual ? modelosHorario[modeloAtual].nome : 'Personalizado' %></span>
-          </div>
-          <% if (locals.aviso) { %>
-            <div class="alert alert-warning"><i class="ico ico-triangle-exclamation"></i> <%= aviso %></div>
-          <% } %>
-          <p class="tempos-intro">
-            Os tempos de aula e os intervalos de cada dia. A grelha de <a href="/horarios">Horários</a>, a importação e a aplicação móvel usam estes tempos.
-            O turno da tarde começa às <%= inicioTarde %>. Escolha um modelo e, se precisar, ajuste os tempos.
-          </p>
-
-          <form method="POST" action="/configuracoes/tempos" id="formTempos">
-            <div class="form-group tempos-modelo">
-              <label for="modeloHorario">Modelo de horário</label>
-              <select id="modeloHorario" <%= ehAdmin ? '' : 'disabled' %>>
-                <% Object.entries(modelosHorario).forEach(([chave, m]) => { %>
-                  <option value="<%= chave %>" <%= modeloAtual === chave ? 'selected' : '' %>><%= m.nome %><%= chave === modeloPadrao ? ' (padrão)' : '' %></option>
-                <% }) %>
-                <option value="" <%= modeloAtual ? '' : 'selected' %>>Personalizado</option>
-              </select>
-            </div>
-            <div class="table-responsive">
-              <table class="tempos-tabela">
-                <thead>
-                  <tr><th>Turno</th><th>Início</th><th>Fim</th><th>Tipo</th><% if (ehAdmin) { %><th></th><% } %></tr>
-                </thead>
-                <tbody id="temposCorpo">
-                  <% linhasTempos.forEach((t) => { %>
-                    <tr class="<%= t.intervalo ? 'tempo-intervalo' : '' %>">
-                      <td class="tempo-turno"><%= t.inicio && t.inicio >= inicioTarde ? 'Tarde' : 'Manhã' %></td>
-                      <td><input type="time" name="inicio" value="<%= t.inicio %>" step="300" required <%= ehAdmin ? '' : 'disabled' %>></td>
-                      <td><input type="time" name="fim" value="<%= t.fim %>" step="300" required <%= ehAdmin ? '' : 'disabled' %>></td>
-                      <td>
-                        <select name="tipo" data-sem-pesquisa <%= ehAdmin ? '' : 'disabled' %>>
-                          <option value="aula" <%= t.intervalo ? '' : 'selected' %>>Aula</option>
-                          <option value="intervalo" <%= t.intervalo ? 'selected' : '' %>>Intervalo</option>
-                        </select>
-                      </td>
-                      <% if (ehAdmin) { %>
-                        <td><button type="button" class="btn btn-icon btn-danger-ghost" data-remover-tempo title="Remover" aria-label="Remover este tempo"><i class="ico ico-trash-can"></i></button></td>
-                      <% } %>
-                    </tr>
-                  <% }) %>
-                </tbody>
-              </table>
-            </div>
-
-            <% if (ehAdmin) { %>
-              <div class="form-actions tempos-acoes">
-                <button type="button" class="btn btn-outline btn-sm" id="adicionarTempo"><i class="ico ico-plus"></i> Adicionar tempo</button>
-                <span class="tempos-espaco"></span>
-                <button type="submit" class="btn btn-primary"><i class="ico ico-floppy-disk"></i> Guardar horário</button>
-              </div>
-            <% } else { %>
-              <p class="tempos-intro">Só o administrador da escola pode alterar os tempos.</p>
-            <% } %>
-          </form>
-        </div>
-
-        <% if (ehAdmin && contagem) { %>
-        <%# Formatar dados: para testes e validação. Utilizadores, escola e tempos nunca são apagados. %>
-        <div class="card settings-width settings-card card-perigo" id="formatar">
-          <div class="card-header">
-            <h3><i class="ico ico-triangle-exclamation"></i> Formatar dados</h3>
-            <span class="badge badge-muted">Testes e validação</span>
-          </div>
-          <p class="tempos-intro">
-            Apaga os dados escolhidos desta escola para recomeçar os testes. <strong>Não pode ser desfeito.</strong>
-            As contas de utilizador, os dados da escola e os tempos do horário não são apagados.
-          </p>
-          <form method="POST" action="/configuracoes/formatar" id="formFormatar">
-            <div class="formatar-opcoes">
-              <% const contagens = {
-                   faltas: contagem.faltas + ' faltas',
-                   horarios: contagem.horarios + ' aulas',
-                   professores: contagem.professores + ' professores',
-                   turmas: contagem.turmas + ' turmas, ' + contagem.disciplinas + ' disciplinas'
-                 }; %>
-              <% Object.entries(partesFormatar).forEach(([chave, nome]) => { %>
-                <label class="formatar-opcao">
-                  <input type="checkbox" name="partes" value="<%= chave %>" checked>
-                  <span><%= nome %></span>
-                  <span class="cell-muted"><%= contagens[chave] %></span>
-                </label>
-              <% }) %>
-            </div>
-            <div class="form-group">
-              <label for="confirmacaoFormatar">Para confirmar, escreva <strong>FORMATAR</strong></label>
-              <input type="text" id="confirmacaoFormatar" name="confirmacao" autocomplete="off" required pattern="[Ff][Oo][Rr][Mm][Aa][Tt][Aa][Rr]">
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn btn-perigo" id="botaoFormatar" disabled><i class="ico ico-eraser"></i> Formatar dados</button>
-            </div>
-          </form>
-        </div>
-        <% } %>
 
       </main>
     </div>
   </div>
   <%- include('partials/scripts') %>
-  <% if (ehAdmin && contagem) { %>
-  <script>
-    (function () {
-      const form = document.getElementById('formFormatar');
-      const caixa = document.getElementById('confirmacaoFormatar');
-      const botao = document.getElementById('botaoFormatar');
-      const marcadas = () => form.querySelectorAll('input[name="partes"]:checked').length;
-      const atualizar = () => {
-        botao.disabled = caixa.value.trim().toUpperCase() !== 'FORMATAR' || !marcadas();
-      };
-      form.addEventListener('input', atualizar);
-      form.addEventListener('change', atualizar);
-      form.addEventListener('submit', (e) => {
-        if (!confirm('Apagar definitivamente os dados escolhidos? Esta ação não pode ser desfeita.')) e.preventDefault();
-      });
-    })();
-  </script>
-  <% } %>
-  <% if (ehAdmin) { %>
-  <script>
-    (function () {
-      const corpo = document.getElementById('temposCorpo');
-      const seletor = document.getElementById('modeloHorario');
-      const modelos = <%- JSON.stringify(modelosHorario) %>;
-      const inicioTarde = '<%= inicioTarde %>';
-      const somar = (hhmm, min) => {
-        const [h, m] = hhmm.split(':').map(Number);
-        const t = Math.min(h * 60 + m + min, 23 * 60 + 55);
-        return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-      };
-      function atualizar(linha) {
-        const inicio = linha.querySelector('[name="inicio"]').value;
-        linha.querySelector('.tempo-turno').textContent = inicio && inicio >= inicioTarde ? 'Tarde' : 'Manhã';
-        linha.classList.toggle('tempo-intervalo', linha.querySelector('[name="tipo"]').value === 'intervalo');
-      }
-      // Qualquer alteração à tabela passa o modelo para "Personalizado"
-      const personalizar = () => { seletor.value = ''; };
-      corpo.addEventListener('input', (e) => { atualizar(e.target.closest('tr')); personalizar(); });
-      corpo.addEventListener('change', (e) => { atualizar(e.target.closest('tr')); personalizar(); });
-      corpo.addEventListener('click', (e) => {
-        const botao = e.target.closest('[data-remover-tempo]');
-        if (!botao) return;
-        if (corpo.rows.length === 1) return alert('Tem de haver pelo menos um tempo.');
-        botao.closest('tr').remove();
-        personalizar();
-      });
-
-      // Escolher um modelo preenche a tabela com os seus tempos (que depois se podem ajustar)
-      function preencher(tempos) {
-        const molde = corpo.rows[0];
-        corpo.innerHTML = '';
-        tempos.forEach((t) => {
-          const linha = molde.cloneNode(true);
-          linha.querySelector('[name="inicio"]').value = t.inicio;
-          linha.querySelector('[name="fim"]').value = t.fim;
-          linha.querySelector('[name="tipo"]').value = t.intervalo ? 'intervalo' : 'aula';
-          corpo.appendChild(linha);
-          atualizar(linha);
-        });
-      }
-      let anterior = seletor.value;
-      seletor.addEventListener('change', () => {
-        const modelo = modelos[seletor.value];
-        if (!modelo) { anterior = ''; return; } // "Personalizado": mantém a tabela
-        if (anterior === '' && !confirm('Substituir os tempos atuais pelos do ' + modelo.nome + '?')) {
-          seletor.value = anterior;
-          return;
-        }
-        preencher(modelo.tempos);
-        anterior = seletor.value;
-      });
-
-      // Novo tempo: começa 10 min depois do fim do último e dura 50 min
-      document.getElementById('adicionarTempo').addEventListener('click', () => {
-        const ultima = corpo.rows[corpo.rows.length - 1];
-        const nova = ultima.cloneNode(true);
-        const inicio = somar(ultima.querySelector('[name="fim"]').value || '07:20', 10);
-        nova.querySelector('[name="inicio"]').value = inicio;
-        nova.querySelector('[name="fim"]').value = somar(inicio, 50);
-        nova.querySelector('[name="tipo"]').value = 'aula';
-        corpo.appendChild(nova);
-        atualizar(nova);
-        personalizar();
-        nova.querySelector('[name="inicio"]').focus();
-      });
-    })();
-  </script>
-  <% } %>
 </body>
 </html>

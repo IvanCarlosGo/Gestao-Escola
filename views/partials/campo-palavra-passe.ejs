@@ -1,0 +1,10 @@
+<%# Campo de palavra-passe definida por outra pessoa, com "Gerar" (aleatória) e "Copiar". Usado no site e no painel.
+    Parâmetros: nome (atributo name), obrigatorio (bool), id (opcional). O comportamento está em /js/palavra-passe.js %>
+<div class="campo-palavra-passe" data-palavra-passe>
+  <input type="text" name="<%= nome %>" <% if (typeof id !== 'undefined' && id) { %>id="<%= id %>"<% } %>
+         minlength="8" autocomplete="new-password" spellcheck="false" <%= obrigatorio ? 'required' : '' %>>
+  <button type="button" class="btn btn-outline btn-sm" data-gerar><i class="ico ico-key"></i> Gerar</button>
+  <button type="button" class="btn btn-outline btn-sm btn-icon" data-copiar title="Copiar" aria-label="Copiar palavra-passe"><i class="ico ico-paste"></i></button>
+</div>
+<span class="hint">Mínimo 8 caracteres. A pessoa vai ter de escolher uma nova no primeiro acesso.</span>
+<script src="/js/palavra-passe.js" defer></script>

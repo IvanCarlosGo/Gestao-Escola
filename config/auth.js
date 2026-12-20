@@ -11,7 +11,7 @@ const PERFIS_WEB = ['admin', 'secretaria'];
 
 // Utilizador ativo de uma escola ativa (usado pelo site e pela API)
 const SQL_UTILIZADOR_ATIVO = `
-  SELECT u.id, u.nome, u.email, u.perfil, u.escola_id,
+  SELECT u.id, u.nome, u.email, u.perfil, u.escola_id, u.mudar_palavra_passe,
     e.nome AS escola_nome, e.sigla AS escola_sigla, e.logo AS escola_logo, e.cor AS escola_cor
   FROM utilizadores u JOIN escolas e ON e.id = u.escola_id AND e.ativo = 1
   WHERE u.id = ? AND u.ativo = 1`;
@@ -93,12 +93,72 @@ function idDaSessao(req) {
   return lerCookieAssinado(req, COOKIE, '');
 }
 
+// ---------- Acesso da plataforma ("Gerir escola" no painel) ----------
+// O painel cria em acessos_plataforma um código de uso único (2 min); o site troca-o por esta sessão, que
+// guarda o id do acesso. Enquanto dura, o administrador da plataforma trabalha como administrador da escola.
+
+const COOKIE_PLATAFORMA = 'sessao_plataforma';
+const PREFIXO_PLATAFORMA = 'plataforma:';
+const VALIDADE_CODIGO_MS = 2 * 60 * 1000;
+const hashCodigo = (codigo) => crypto.createHash('sha256').update(String(codigo)).digest('hex');
+
+// No painel: devolve o código a pôr no endereço de entrada do site
+async function criarAcessoPlataforma(adminId, escolaId, voltarUrl) {
+  const codigo = crypto.randomBytes(32).toString('base64url');
+  await pool.query(
+    'INSERT INTO acessos_plataforma (admin_id, escola_id, codigo_hash, voltar_url, entrar_ate) VALUES (?, ?, ?, ?, ?)',
+    [adminId, escolaId, hashCodigo(codigo), String(voltarUrl).slice(0, 255), new Date(Date.now() + VALIDADE_CODIGO_MS)]
+  );
+  return codigo;
+}
+
+// No site: gasta o código (uma só vez) e abre a sessão; devolve false se não servir
+async function entrarComCodigo(res, codigo) {
+  if (!codigo || String(codigo).length > 100) return false;
+  const [r] = await pool.query(
+    'UPDATE acessos_plataforma SET usado_em = NOW() WHERE codigo_hash = ? AND usado_em IS NULL AND entrar_ate > NOW()',
+    [hashCodigo(codigo)]
+  );
+  if (r.affectedRows !== 1) return false;
+  const [[acesso]] = await pool.query('SELECT id FROM acessos_plataforma WHERE codigo_hash = ?', [hashCodigo(codigo)]);
+  definirCookieAssinado(res, COOKIE_PLATAFORMA, acesso.id, PREFIXO_PLATAFORMA);
+  return true;
+}
+
+// Termina a sessão da plataforma; devolve o endereço do painel para onde voltar (ou null)
+async function sairDaPlataforma(req, res) {
+  const id = lerCookieAssinado(req, COOKIE_PLATAFORMA, PREFIXO_PLATAFORMA);
+  res.clearCookie(COOKIE_PLATAFORMA, { path: '/' });
+  if (!id) return null;
+  await pool.query('UPDATE acessos_plataforma SET terminado_em = NOW() WHERE id = ? AND terminado_em IS NULL', [id]);
+  const [[acesso]] = await pool.query('SELECT voltar_url FROM acessos_plataforma WHERE id = ?', [id]);
+  return acesso && /^https?:\/\//.test(acesso.voltar_url) ? acesso.voltar_url : null;
+}
+
+// Utilizador "virtual" com perfil de administrador da escola; id null para nunca coincidir com uma conta da escola
+async function utilizadorDaPlataforma(req) {
+  const id = lerCookieAssinado(req, COOKIE_PLATAFORMA, PREFIXO_PLATAFORMA);
+  if (!id) return null;
+  const [[a]] = await pool.query(
+    `SELECT a.id AS acesso_id, a.voltar_url, p.nome, p.email, a.escola_id,
+       e.nome AS escola_nome, e.sigla AS escola_sigla, e.logo AS escola_logo, e.cor AS escola_cor
+     FROM acessos_plataforma a
+     JOIN plataforma_admins p ON p.id = a.admin_id AND p.ativo = 1
+     JOIN escolas e ON e.id = a.escola_id
+     WHERE a.id = ? AND a.usado_em IS NOT NULL AND a.terminado_em IS NULL`, [id]
+  );
+  if (!a) return null;
+  return { ...a, id: null, perfil: 'admin', mudar_palavra_passe: 0, plataforma: true };
+}
+
 // Carrega o utilizador da sessão em cada pedido (assim, desativar alguém tem efeito imediato)
 async function carregarUtilizador(req, res, next) {
   try {
-    const id = idDaSessao(req);
-    if (id) {
-      const [[utilizador]] = await pool.query(SQL_UTILIZADOR_ATIVO, [id]);
+    // A sessão da plataforma tem prioridade (o mesmo navegador pode ter também uma sessão de escola)
+    const daPlataforma = await utilizadorDaPlataforma(req);
+    const id = daPlataforma ? null : idDaSessao(req);
+    if (daPlataforma || id) {
+      const [[utilizador]] = daPlataforma ? [[daPlataforma]] : await pool.query(SQL_UTILIZADOR_ATIVO, [id]);
       if (utilizador && PERFIS_WEB.includes(utilizador.perfil)) {
         req.utilizador = utilizador;
         req.escolaId = utilizador.escola_id;
@@ -112,7 +172,8 @@ async function carregarUtilizador(req, res, next) {
         res.locals.temaEscola = temaDaCor(utilizador.escola_cor);
         res.locals.utilizador = utilizador;
         res.locals.ehAdmin = utilizador.perfil === 'admin';
-        res.locals.nomePerfil = PERFIS[utilizador.perfil] || utilizador.perfil;
+        res.locals.nomePerfil = utilizador.plataforma ? 'Plataforma' : (PERFIS[utilizador.perfil] || utilizador.perfil);
+        res.locals.modoPlataforma = !!utilizador.plataforma;
       }
     }
     next();
@@ -125,6 +186,14 @@ function exigirLogin(req, res, next) {
   if (req.utilizador) return next();
   if (req.method === 'GET') return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
   return res.status(401).send('Sessão expirada. Inicie sessão novamente.');
+}
+
+// Conta com palavra-passe definida por outra pessoa: só pode mudar a palavra-passe (ou sair) até o fazer
+const CAMINHO_MUDAR_PALAVRA_PASSE = '/mudar-palavra-passe';
+function exigirPalavraPasseNova(req, res, next) {
+  if (!req.utilizador || !req.utilizador.mudar_palavra_passe) return next();
+  if (req.method === 'GET') return res.redirect(CAMINHO_MUDAR_PALAVRA_PASSE);
+  return res.status(403).send('Tem de mudar a sua palavra-passe antes de continuar.');
 }
 
 // ---------- Tokens da API (aplicação móvel) ----------
@@ -218,7 +287,7 @@ async function prepararUtilizadores() {
   const palavraPasse = process.env.ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
 
   await pool.query(
-    "INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, perfil) VALUES ((SELECT MIN(id) FROM escolas), ?, ?, ?, 'admin')",
+    "INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, mudar_palavra_passe, perfil) VALUES ((SELECT MIN(id) FROM escolas), ?, ?, ?, 1, 'admin')",
     [nome, email, hashPalavraPasse(palavraPasse)]
   );
 
@@ -226,7 +295,7 @@ async function prepararUtilizadores() {
   console.log(' Administrador criado');
   console.log(`   Email:        ${email}`);
   console.log(`   Palavra-passe: ${gerada ? palavraPasse : '(a definida em ADMIN_PASSWORD)'}`);
-  console.log(' Altere a palavra-passe em Definições depois de entrar.');
+  console.log(' A palavra-passe tem de ser mudada no primeiro acesso.');
   console.log('==============================================================');
 }
 
@@ -241,10 +310,15 @@ module.exports = {
   validarNovaPalavraPasse,
   criarSessao,
   terminarSessao,
+  criarAcessoPlataforma,
+  entrarComCodigo,
+  sairDaPlataforma,
   criarTokenApi,
   idDoTokenApi,
   carregarUtilizador,
   exigirLogin,
+  exigirPalavraPasseNova,
+  CAMINHO_MUDAR_PALAVRA_PASSE,
   verificarPermissao,
   bloqueado,
   registarFalha,

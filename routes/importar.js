@@ -74,10 +74,12 @@ function receberFicheiro(req, res, next) {
   });
 }
 
-const opcoesDoPedido = (body) => ({
+// Opções da importação; as turmas e as aulas vão para o ano letivo que se está a ver
+const opcoesDoPedido = ({ body, anoLetivoId }) => ({
   criarEmFalta: body.criar_em_falta === '1',
   criarProfessores: body.criar_professores === '1',
-  substituir: body.substituir === '1'
+  substituir: body.substituir === '1',
+  anoLetivoId
 });
 
 async function renderInicio(res, extra = {}) {
@@ -109,7 +111,7 @@ const MODELOS = ['professores', 'horarios'];
 router.get('/modelo/:tipo', async (req, res, next) => {
   try {
     if (!MODELOS.includes(req.params.tipo)) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
-    const wb = await gerarModelo(req.escolaId, req.params.tipo, res.locals.escola.cor);
+    const wb = await gerarModelo(req.escolaId, req.params.tipo, res.locals.escola.cor, req.anoLetivoId);
     const sigla = String(res.locals.escola.sigla || 'escola').replace(/[^\w-]+/g, '');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="modelo_${req.params.tipo}_${sigla}.xlsx"`);
@@ -120,128 +122,128 @@ router.get('/modelo/:tipo', async (req, res, next) => {
   }
 });
 
-// PRÉ-VISUALIZAÇÃO: lê o ficheiro (ou a lista colada) e mostra o que vai acontecer em cada linha
+// PRÉ-VISUALIZAÇÃO (partilhada com o painel): lê o ficheiro (ou a lista colada) e analisa cada linha.
+// Usa req.files/req.file (receberFicheiro), req.body, req.escolaId e req.anoLetivoId.
+// Devolve { erro } ou os dados para a vista da pré-visualização (sem pageTitle/activePage).
+async function construirPrevia(tipo, req) {
+  const def = TIPOS[tipo];
+  if (req.erroUpload) return { erro: req.erroUpload };
+
+  let tabela;
+  let origem;
+
+  // Horário em grelha por professor (PDF, ou Excel nesse formato)
+  if (tipo === 'horarios' && req.file && req.file.size) {
+    let professor = '';
+    if (req.body.professor_id) {
+      const [[p]] = await pool.query('SELECT nome, email FROM professores WHERE id = ? AND escola_id = ?', [req.body.professor_id, req.escolaId]);
+      if (p) professor = p.email || p.nome;
+    }
+    const grelha = await lerGrelha(req.files, { professor });
+    if (grelha && grelha.erro) return { erro: grelha.erro };
+    if (grelha) {
+      const opcoes = opcoesDoPedido(req);
+      return {
+        tipo,
+        origem: req.files.length > 1
+          ? `${req.files.length} ficheiros: ${req.files.map((f) => f.originalname).join(', ')}`.slice(0, 200)
+          : req.file.originalname,
+        opcoes,
+        leitura: await compararTempos(req.escolaId, { avisos: grelha.avisos, professores: grelha.professores, tempos: grelha.tempos }),
+        analise: await def.analisar(req.escolaId, grelha.linhas, opcoes),
+        dados: JSON.stringify(grelha.linhas)
+      };
+    }
+  }
+
+  if (req.file && req.file.size) {
+    const lido = await lerFicheiro(req.file, tipo);
+    if (lido.erro) return { erro: lido.erro };
+    tabela = lido.tabela;
+    origem = req.file.originalname;
+  } else if (req.body.dados) {
+    // Voltar a analisar as linhas já lidas (ex: ligar "substituir" a partir da pré-visualização)
+    const linhas = sanitizarLinhas(tipo, req.body.dados);
+    if (!linhas || !linhas.length) return { erro: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' };
+    const opcoes = opcoesDoPedido(req);
+    let info = tipo === 'horarios' ? lerInfoLeitura(req.body.leitura) : null;
+    let temposAplicados = false;
+    // "Usar os tempos do ficheiro": grava-os como horário da escola e volta a analisar.
+    // Só no painel da plataforma (req.admin): no site, os tempos das aulas não se alteram.
+    if (info && info.tempos && req.body.aplicar_tempos === '1' && req.admin) {
+      await pool.query('UPDATE escolas SET tempos = ? WHERE id = ?', [JSON.stringify(info.tempos), req.escolaId]);
+      temposAplicados = true;
+    }
+    info = await compararTempos(req.escolaId, info);
+    return {
+      tipo,
+      origem: String(req.body.origem || 'Ficheiro').slice(0, 200),
+      opcoes,
+      leitura: info,
+      temposAplicados,
+      analise: await def.analisar(req.escolaId, linhas, opcoes),
+      dados: JSON.stringify(linhas)
+    };
+  } else if (tipo === 'professores' && String(req.body.texto || '').trim()) {
+    tabela = lerTexto(req.body.texto);
+    origem = 'Lista colada';
+  } else {
+    return { erro: 'Escolha um ficheiro (ou cole uma lista) antes de continuar.' };
+  }
+
+  const { linhas, erro } = mapearLinhas(tipo, tabela, { colado: origem === 'Lista colada' });
+  if (erro) return { erro };
+  if (!linhas.length) return { erro: 'Não encontrei linhas com dados. Confirme que preencheu a folha certa do modelo.' };
+
+  const opcoes = opcoesDoPedido(req);
+  return { tipo, origem, opcoes, analise: await def.analisar(req.escolaId, linhas, opcoes), dados: JSON.stringify(linhas) };
+}
+
+// CONFIRMAR (partilhada com o painel): volta a analisar (os dados podem ter mudado entretanto) e grava tudo
+// numa transação. Devolve { erro } ou { mensagem }
+async function confirmarImportacao(tipo, req) {
+  const def = TIPOS[tipo];
+  const linhas = sanitizarLinhas(tipo, req.body.dados);
+  if (!linhas || !linhas.length) return { erro: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' };
+
+  const analise = await def.analisar(req.escolaId, linhas, opcoesDoPedido(req));
+  if (!analise.resumo.validas) return { erro: 'Não há linhas válidas para importar.' };
+
+  const c = await def.gravar(req.escolaId, analise);
+  const partes = tipo === 'professores'
+    ? [`${c.criados} professor(es) criado(s)`, c.atualizados && `${c.atualizados} atualizado(s)`]
+    : [`${c.aulas} aula(s) importada(s)`, c.apagadas && `${c.apagadas} aula(s) antiga(s) substituída(s)`, c.professoresCriados && `${c.professoresCriados} professor(es) criado(s)`];
+  partes.push(c.disciplinasCriadas && `${c.disciplinasCriadas} disciplina(s) nova(s)`, c.turmasCriadas && `${c.turmasCriadas} turma(s) nova(s)`);
+
+  const ignoradas = analise.resumo.erro + analise.resumo.ignorada;
+  return { mensagem: `Importação concluída: ${partes.filter(Boolean).join(', ')}.${ignoradas ? ` ${ignoradas} linha(s) não importada(s).` : ''}` };
+}
+
 router.post('/:tipo/previa', receberFicheiro, async (req, res, next) => {
   try {
-    const tipo = req.params.tipo;
-    const def = TIPOS[tipo];
+    const def = TIPOS[req.params.tipo];
     if (!def) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
-    if (req.erroUpload) return await renderInicio(res.status(400), { error: req.erroUpload });
-
-    let tabela;
-    let origem;
-    let leitura = null; // horário em grelha: avisos da leitura e professores encontrados
-
-    // Horário em grelha por professor (PDF, ou Excel nesse formato)
-    if (tipo === 'horarios' && req.file && req.file.size) {
-      let professor = '';
-      if (req.body.professor_id) {
-        const [[p]] = await pool.query('SELECT nome, email FROM professores WHERE id = ? AND escola_id = ?', [req.body.professor_id, req.escolaId]);
-        if (p) professor = p.email || p.nome;
-      }
-      const grelha = await lerGrelha(req.files, { professor });
-      if (grelha && grelha.erro) return await renderInicio(res.status(400), { error: grelha.erro });
-      if (grelha) {
-        const opcoes = opcoesDoPedido(req.body);
-        leitura = await compararTempos(req.escolaId, { avisos: grelha.avisos, professores: grelha.professores, tempos: grelha.tempos });
-        const origemGrelha = req.files.length > 1
-          ? `${req.files.length} ficheiros: ${req.files.map((f) => f.originalname).join(', ')}`.slice(0, 200)
-          : req.file.originalname;
-        return res.render('importar/previa', {
-          pageTitle: `Pré-visualização · ${def.titulo}`,
-          activePage: 'importar',
-          tipo,
-          origem: origemGrelha,
-          opcoes,
-          leitura,
-          analise: await def.analisar(req.escolaId, grelha.linhas, opcoes),
-          dados: JSON.stringify(grelha.linhas)
-        });
-      }
-    }
-
-    if (req.file && req.file.size) {
-      const lido = await lerFicheiro(req.file, tipo);
-      if (lido.erro) return await renderInicio(res.status(400), { error: lido.erro });
-      tabela = lido.tabela;
-      origem = req.file.originalname;
-    } else if (req.body.dados) {
-      // Voltar a analisar as linhas já lidas (ex: ligar "substituir" a partir da pré-visualização)
-      const linhas = sanitizarLinhas(tipo, req.body.dados);
-      if (!linhas || !linhas.length) return await renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
-      const opcoes = opcoesDoPedido(req.body);
-      let info = tipo === 'horarios' ? lerInfoLeitura(req.body.leitura) : null;
-      let temposAplicados = false;
-      // "Usar os tempos do ficheiro": grava-os como horário da escola (o mesmo que em Definições) e volta a analisar
-      if (info && info.tempos && req.body.aplicar_tempos === '1') {
-        await pool.query('UPDATE escolas SET tempos = ? WHERE id = ?', [JSON.stringify(info.tempos), req.escolaId]);
-        temposAplicados = true;
-      }
-      info = await compararTempos(req.escolaId, info);
-      return res.render('importar/previa', {
-        pageTitle: `Pré-visualização · ${def.titulo}`,
-        activePage: 'importar',
-        tipo,
-        origem: String(req.body.origem || 'Ficheiro').slice(0, 200),
-        opcoes,
-        leitura: info,
-        temposAplicados,
-        analise: await def.analisar(req.escolaId, linhas, opcoes),
-        dados: JSON.stringify(linhas)
-      });
-    } else if (tipo === 'professores' && String(req.body.texto || '').trim()) {
-      tabela = lerTexto(req.body.texto);
-      origem = 'Lista colada';
-    } else {
-      return await renderInicio(res.status(400), { error: 'Escolha um ficheiro (ou cole uma lista) antes de continuar.' });
-    }
-
-    const { linhas, erro } = mapearLinhas(tipo, tabela, { colado: origem === 'Lista colada' });
-    if (erro) return await renderInicio(res.status(400), { error: erro });
-    if (!linhas.length) return await renderInicio(res.status(400), { error: 'Não encontrei linhas com dados. Confirme que preencheu a folha certa do modelo.' });
-
-    const opcoes = opcoesDoPedido(req.body);
-    const analise = await def.analisar(req.escolaId, linhas, opcoes);
-
-    res.render('importar/previa', {
-      pageTitle: `Pré-visualização · ${def.titulo}`,
-      activePage: 'importar',
-      tipo,
-      origem,
-      opcoes,
-      analise,
-      dados: JSON.stringify(linhas)
-    });
+    const previa = await construirPrevia(req.params.tipo, req);
+    if (previa.erro) return await renderInicio(res.status(400), { error: previa.erro });
+    res.render('importar/previa', { pageTitle: `Pré-visualização · ${def.titulo}`, activePage: 'importar', ...previa });
   } catch (err) {
     next(err);
   }
 });
 
-// CONFIRMAR: volta a analisar (os dados podem ter mudado entretanto) e grava tudo numa transação
 router.post('/:tipo/confirmar', async (req, res, next) => {
   try {
-    const tipo = req.params.tipo;
-    const def = TIPOS[tipo];
+    const def = TIPOS[req.params.tipo];
     if (!def) return res.status(404).render('404', { pageTitle: 'Não encontrado', activePage: '' });
-
-    const linhas = sanitizarLinhas(tipo, req.body.dados);
-    if (!linhas || !linhas.length) return await renderInicio(res.status(400), { error: 'Os dados da importação perderam-se. Carregue o ficheiro outra vez.' });
-
-    const analise = await def.analisar(req.escolaId, linhas, opcoesDoPedido(req.body));
-    if (!analise.resumo.validas) return await renderInicio(res.status(400), { error: 'Não há linhas válidas para importar.' });
-
-    const c = await def.gravar(req.escolaId, analise);
-    const partes = tipo === 'professores'
-      ? [`${c.criados} professor(es) criado(s)`, c.atualizados && `${c.atualizados} atualizado(s)`]
-      : [`${c.aulas} aula(s) importada(s)`, c.apagadas && `${c.apagadas} aula(s) antiga(s) substituída(s)`, c.professoresCriados && `${c.professoresCriados} professor(es) criado(s)`];
-    partes.push(c.disciplinasCriadas && `${c.disciplinasCriadas} disciplina(s) nova(s)`, c.turmasCriadas && `${c.turmasCriadas} turma(s) nova(s)`);
-
-    const ignoradas = analise.resumo.erro + analise.resumo.ignorada;
-    const msg = `Importação concluída: ${partes.filter(Boolean).join(', ')}.${ignoradas ? ` ${ignoradas} linha(s) não importada(s).` : ''}`;
-    res.redirect(`${def.destino}?success=${encodeURIComponent(msg)}`);
+    const r = await confirmarImportacao(req.params.tipo, req);
+    if (r.erro) return await renderInicio(res.status(400), { error: r.erro });
+    res.redirect(`${def.destino}?success=${encodeURIComponent(r.mensagem)}`);
   } catch (err) {
     next(err);
   }
 });
 
 module.exports = router;
+module.exports.receberFicheiro = receberFicheiro;
+module.exports.construirPrevia = construirPrevia;
+module.exports.confirmarImportacao = confirmarImportacao;

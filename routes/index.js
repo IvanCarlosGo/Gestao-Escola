@@ -6,8 +6,21 @@ const { percentagemAssiduidade, agruparLotes } = require('../config/faltas');
 const { labelDia } = require('../config/horarioSlots');
 const { aulasAgora, calcularProgresso } = require('../config/aulas');
 const { blocoDaSala, blocosDasAulas } = require('../config/salas');
+const { anoDaEscola, verAno } = require('../config/anosLetivos');
 
 const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+// ESCOLHER O ANO LETIVO A CONSULTAR (no site; não muda o ano em vigor). ?id=…&voltar=/caminho
+router.get('/ano-letivo', async (req, res, next) => {
+  try {
+    const ano = await anoDaEscola(req.escolaId, req.query.id);
+    if (ano) verAno(res, ano.id, res.locals.anoEmVigor.id);
+    const voltar = typeof req.query.voltar === 'string' && /^\/(?!\/)/.test(req.query.voltar) ? req.query.voltar : '/';
+    res.redirect(voltar);
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/', async (req, res, next) => {
   try {

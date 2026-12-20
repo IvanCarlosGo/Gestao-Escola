@@ -125,6 +125,7 @@ Ajusta o `.env` se necessário (por defeito `DB_HOST=db`, muda para `localhost` 
 | COOKIE_SECURE | `1` quando a aplicação estiver em HTTPS | 0 |
 | PAINEL_EMAIL | Email da conta do painel (substitui a do seeder) | admin@admin.cv |
 | PAINEL_PASSWORD | Palavra-passe dessa conta (substitui a do seeder) | a do seeder |
+| SITE_URL | Endereço do site das escolas, usado pelo botão **Gerir escola** do painel | o anfitrião do painel, porta 3000 |
 
 > Nota: a porta do MySQL exposta ao Windows é **3307** (`docker-compose.yml`), porque a 3306 pode já estar ocupada por outra instalação local de MySQL. Isto não afeta a app, que liga sempre internamente à porta 3306 dentro da rede Docker.
 

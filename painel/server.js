@@ -39,6 +39,8 @@ app.use('/', require('./rotas/auth'));
 app.use(exigirAdmin);
 
 app.use('/', require('./rotas/visao-geral'));
+app.use('/escolas', require('./rotas/horario'));
+app.use('/escolas', require('./rotas/definicoes'));
 app.use('/escolas', require('./rotas/escolas'));
 app.use('/utilizadores', require('./rotas/utilizadores'));
 app.use('/admins', require('./rotas/admins'));

@@ -35,8 +35,9 @@ async function verificarConflitos(escolaId, { id, professor_id, disciplina_id, d
      JOIN professores p ON p.id = h.professor_id
      JOIN disciplinas d ON d.id = h.disciplina_id
      JOIN turmas t ON t.id = h.turma_id
-     WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio < ? AND h.hora_fim > ? AND h.id <> ?`,
-    [escolaId, dia_semana, hora_fim, hora_inicio, id || 0]
+     WHERE h.escola_id = ? AND h.dia_semana = ? AND h.hora_inicio < ? AND h.hora_fim > ? AND h.id <> ?
+       AND t.ano_letivo_id = (SELECT ano_letivo_id FROM turmas WHERE id = ?)`,
+    [escolaId, dia_semana, hora_fim, hora_inicio, id || 0, turmaIds[0]]
   );
   const juntas = await juntasDe(sobrepostas.map((h) => h.id));
   const ids = turmaIds.map(String);
@@ -72,10 +73,11 @@ async function daEscola(escolaId, { professor_id, disciplina_id }, turmaIds) {
     `SELECT
       (SELECT COUNT(*) FROM professores WHERE id = ? AND escola_id = ?) AS p,
       (SELECT COUNT(*) FROM disciplinas WHERE id = ? AND escola_id = ?) AS d,
-      (SELECT COUNT(*) FROM turmas WHERE id IN (?) AND escola_id = ?) AS t`,
-    [professor_id, escolaId, disciplina_id, escolaId, turmaIds, escolaId]
+      (SELECT COUNT(*) FROM turmas WHERE id IN (?) AND escola_id = ?) AS t,
+      (SELECT COUNT(DISTINCT ano_letivo_id) FROM turmas WHERE id IN (?)) AS anos`,
+    [professor_id, escolaId, disciplina_id, escolaId, turmaIds, escolaId, turmaIds]
   );
-  return r.p > 0 && r.d > 0 && r.t === turmaIds.length;
+  return r.p > 0 && r.d > 0 && r.t === turmaIds.length && r.anos === 1;
 }
 
 // Liga o professor à disciplina e às turmas da aula (para o preenchimento automático da grelha)
@@ -101,8 +103,8 @@ router.get('/', async (req, res, next) => {
       `SELECT t.id, t.nome, t.ano_letivo,
         (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id
           OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_aulas
-       FROM turmas t WHERE t.escola_id = ? ORDER BY t.nome ASC`,
-      [req.escolaId]
+       FROM turmas t WHERE t.escola_id = ? AND t.ano_letivo_id = ? ORDER BY t.nome ASC`,
+      [req.escolaId, req.anoLetivoId]
     );
 
     // Seletor em dois passos: Ano -> Turma (turmas com nome fora do formato ficam em "Outras")

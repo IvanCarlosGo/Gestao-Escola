@@ -7,7 +7,7 @@ const { pool } = require('../../config/db');
 const SQL_ESCOLAS_RESUMO = `
   SELECT e.*,
     (SELECT COUNT(*) FROM professores p WHERE p.escola_id = e.id AND p.ativo = 1) AS professores,
-    (SELECT COUNT(*) FROM turmas t WHERE t.escola_id = e.id) AS turmas,
+    (SELECT COUNT(*) FROM turmas t WHERE t.escola_id = e.id AND t.ano_letivo_id = e.ano_letivo_id) AS turmas,
     (SELECT COUNT(*) FROM utilizadores u WHERE u.escola_id = e.id AND u.perfil = 'admin' AND u.ativo = 1) AS admins,
     (SELECT COUNT(*) FROM utilizadores u WHERE u.escola_id = e.id AND u.perfil = 'secretaria' AND u.ativo = 1) AS secretarias,
     (SELECT COUNT(*) FROM utilizadores u WHERE u.escola_id = e.id AND u.perfil = 'continuo' AND u.ativo = 1) AS continuos,

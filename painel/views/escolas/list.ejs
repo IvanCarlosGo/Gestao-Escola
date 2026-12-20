@@ -39,6 +39,9 @@
               <div class="actions-cell" style="justify-content: center;">
                 <a href="/escolas/<%= e.id %>" class="btn btn-outline btn-sm btn-icon" title="Ver"><i class="ico ico-eye"></i></a>
                 <a href="/escolas/<%= e.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="ico ico-pen"></i></a>
+                <form method="POST" action="/escolas/<%= e.id %>/gerir" target="_blank">
+                  <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Gerir escola (abre o site da escola como administrador)"><i class="ico ico-arrow-up-right-from-square"></i></button>
+                </form>
               </div>
             </td>
           </tr>

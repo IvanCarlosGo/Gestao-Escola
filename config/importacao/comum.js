@@ -1,6 +1,7 @@
 // Utilidades partilhadas pela importação de professores e de horários
 const { pool } = require('../db');
-const { partesTurma, nomeTurma, componentesTurma, ehTurmaJunta, anoLetivoAtual } = require('../ui');
+const { partesTurma, nomeTurma, componentesTurma, ehTurmaJunta } = require('../ui');
+const { anoEmVigor, anoDaEscola } = require('../anosLetivos');
 
 const MAX_LINHAS = 2000;
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,10 +13,12 @@ const limpo = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 // "Matemática, Física / Química" -> ['Matemática', 'Física', 'Química']
 const lista = (s) => String(s ?? '').split(/[,;/\n]/).map(limpo).filter(Boolean);
 
-// Dados atuais da escola, para comparar com o ficheiro
-async function catalogoEscola(escolaId) {
+// Dados atuais da escola, para comparar com o ficheiro. Turmas e aulas: só as do ano letivo indicado
+// (por omissão, o em vigor); cat.anoLetivo diz qual é, para as turmas novas ficarem nesse ano
+async function catalogoEscola(escolaId, anoLetivoId = null) {
+  const anoLetivo = (anoLetivoId && await anoDaEscola(escolaId, anoLetivoId)) || await anoEmVigor(escolaId);
   const [disciplinas] = await pool.query('SELECT id, nome FROM disciplinas WHERE escola_id = ?', [escolaId]);
-  const [turmas] = await pool.query('SELECT id, nome FROM turmas WHERE escola_id = ?', [escolaId]);
+  const [turmas] = await pool.query('SELECT id, nome FROM turmas WHERE escola_id = ? AND ano_letivo_id = ?', [escolaId, anoLetivo.id]);
   const [professores] = await pool.query('SELECT id, nome, email, telefone FROM professores WHERE escola_id = ?', [escolaId]);
   const [ligDisciplinas] = await pool.query(
     'SELECT pd.professor_id, pd.disciplina_id FROM professor_disciplinas pd JOIN professores p ON p.id = pd.professor_id WHERE p.escola_id = ?', [escolaId]
@@ -30,20 +33,20 @@ async function catalogoEscola(escolaId) {
      JOIN turmas t ON t.id = h.turma_id
      JOIN professores p ON p.id = h.professor_id
      JOIN disciplinas d ON d.id = h.disciplina_id
-     WHERE h.escola_id = ?`, [escolaId]
+     WHERE h.escola_id = ? AND t.ano_letivo_id = ?`, [escolaId, anoLetivo.id]
   );
   // Aulas juntas: turmas (principal + juntas) de cada aula, e o nome com todas ("11º CR + 11º EE")
   const [juntas] = await pool.query(
     `SELECT hj.horario_id, t.id, t.nome FROM horario_turmas_juntas hj
      JOIN turmas t ON t.id = hj.turma_id JOIN horarios h ON h.id = hj.horario_id
-     WHERE h.escola_id = ? ORDER BY t.nome`, [escolaId]
+     WHERE h.escola_id = ? AND t.ano_letivo_id = ? ORDER BY t.nome`, [escolaId, anoLetivo.id]
   );
   horarios.forEach((h) => {
     const outras = juntas.filter((j) => j.horario_id === h.id);
     h.turma_ids = [h.turma_id, ...outras.map((j) => j.id)];
     if (outras.length) h.turma_nome = [h.turma_nome, ...outras.map((j) => j.nome)].join(' + ');
   });
-  return { disciplinas, turmas, professores, ligDisciplinas, ligTurmas, horarios };
+  return { anoLetivo: { id: anoLetivo.id, nome: anoLetivo.nome }, disciplinas, turmas, professores, ligDisciplinas, ligTurmas, horarios };
 }
 
 // Resolve nomes de disciplinas e turmas para as existentes, ou marca-as como novas (se permitido)
@@ -100,8 +103,8 @@ function criarResolvedores(cat, { criarEmFalta }) {
   return { disciplina, turma, turmas: turmasDe };
 }
 
-// Cria (uma só vez por nome) as disciplinas/turmas novas, dentro da transação
-function criarGarantidores(conn, escolaId, contagem) {
+// Cria (uma só vez por nome) as disciplinas/turmas novas, dentro da transação; as turmas no ano letivo dado
+function criarGarantidores(conn, escolaId, contagem, anoLetivo) {
   const criadas = { disciplina: new Map(), turma: new Map() };
 
   async function garantir(tipo, ref) {
@@ -110,7 +113,7 @@ function criarGarantidores(conn, escolaId, contagem) {
     if (!criadas[tipo].has(k)) {
       const [r] = tipo === 'disciplina'
         ? await conn.query('INSERT INTO disciplinas (escola_id, nome) VALUES (?, ?)', [escolaId, ref.nome])
-        : await conn.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [escolaId, ref.nome, anoLetivoAtual()]);
+        : await conn.query('INSERT INTO turmas (escola_id, nome, ano_letivo, ano_letivo_id) VALUES (?, ?, ?, ?)', [escolaId, ref.nome, anoLetivo.nome, anoLetivo.id]);
       criadas[tipo].set(k, r.insertId);
       contagem[tipo === 'disciplina' ? 'disciplinasCriadas' : 'turmasCriadas']++;
     }

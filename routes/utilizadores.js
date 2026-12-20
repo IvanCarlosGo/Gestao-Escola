@@ -54,7 +54,7 @@ router.post('/', async (req, res, next) => {
     if (erroPalavraPasse) return renderForm(res, conta, erroPalavraPasse);
 
     await pool.query(
-      'INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, perfil, ativo) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO utilizadores (escola_id, nome, email, palavra_passe, mudar_palavra_passe, perfil, ativo) VALUES (?, ?, ?, ?, 1, ?, ?)',
       [req.escolaId, conta.nome.trim(), conta.email, hashPalavraPasse(conta.palavra_passe), conta.perfil, conta.ativo]
     );
     res.redirect(`/utilizadores?success=${encodeURIComponent(`Utilizador ${conta.nome} criado.`)}`);
@@ -88,11 +88,12 @@ router.put('/:id', async (req, res, next) => {
       return renderForm(res, conta, 'Tem de existir pelo menos um administrador ativo.');
     }
 
-    // Palavra-passe só muda se for preenchida
+    // Palavra-passe só muda se for preenchida. Redefinida para outra pessoa: ela tem de a mudar ao entrar
     if (conta.palavra_passe) {
       const erroPalavraPasse = validarNovaPalavraPasse(conta.palavra_passe);
       if (erroPalavraPasse) return renderForm(res, conta, erroPalavraPasse);
-      await pool.query('UPDATE utilizadores SET palavra_passe = ? WHERE id = ? AND escola_id = ?', [hashPalavraPasse(conta.palavra_passe), id, req.escolaId]);
+      await pool.query('UPDATE utilizadores SET palavra_passe = ?, mudar_palavra_passe = ? WHERE id = ? AND escola_id = ?',
+        [hashPalavraPasse(conta.palavra_passe), id === req.utilizador.id ? 0 : 1, id, req.escolaId]);
     }
 
     await pool.query(

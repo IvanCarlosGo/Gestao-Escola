@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
+const { anoDaData } = require('../config/anosLetivos');
 const { ORIGENS_FALTA, agruparLotes } = require('../config/faltas');
 const { receberFicheiro, guardarFicheiro, apagarFicheiro, enviarFicheiro } = require('../config/ficheiros');
 const { DIA_SEMANA_JS } = require('../config/horarioSlots');
@@ -121,6 +122,7 @@ async function renderForm(req, res, falta, error) {
 const diaDaData = (data) => DIA_SEMANA_JS[new Date(`${data}T12:00:00`).getDay()] || null;
 
 // Aulas de um professor num dia (do horário), com as que já têm falta registada
+// (do ano letivo a que a data pertence)
 async function aulasDoDia(escolaId, professorId, data) {
   const dia = diaDaData(data);
   if (!dia) return [];
@@ -130,9 +132,9 @@ async function aulasDoDia(escolaId, professorId, data) {
      FROM horarios h
      JOIN disciplinas d ON d.id = h.disciplina_id
      JOIN turmas t ON t.id = h.turma_id
-     WHERE h.escola_id = ? AND h.professor_id = ? AND h.dia_semana = ?
+     WHERE h.escola_id = ? AND h.professor_id = ? AND h.dia_semana = ? AND t.ano_letivo_id = ?
      ORDER BY h.hora_inicio`,
-    [data, escolaId, professorId, dia]
+    [data, escolaId, professorId, dia, (await anoDaData(escolaId, data)).id]
   );
   return aulas.map((a) => ({
     id: a.id, inicio: String(a.hora_inicio).slice(0, 5), fim: String(a.hora_fim).slice(0, 5),
@@ -231,7 +233,8 @@ router.post('/', receberAnexo, async (req, res, next) => {
     const lote = deAula ? null : crypto.randomBytes(12).toString('hex');
     const comuns = [
       motivo || null, justificada ? 1 : 0, observacoes ? String(observacoes).slice(0, 2000) : null,
-      anexo && anexo.nome, anexo && anexo.original, req.utilizador.id, req.utilizador.nome
+      anexo && anexo.nome, anexo && anexo.original, req.utilizador.id,
+      req.utilizador.plataforma ? `${req.utilizador.nome} (plataforma)`.slice(0, 100) : req.utilizador.nome
     ];
     const linhas = aulas.length
       ? aulas.map((a) => [req.escolaId, professor.id, a.id, data_falta, a.inicio, a.fim, tipo, 'aula', null, substituto, ...comuns])

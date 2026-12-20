@@ -1,5 +1,5 @@
 // Dias da semana e tempos (blocos) do horário diário.
-// Cada escola escolhe um modelo de horário em Definições e pode ajustá-lo (coluna escolas.tempos, em JSON);
+// Cada escola tem um modelo de horário, escolhido e ajustado no painel da plataforma (coluna escolas.tempos, em JSON);
 // sem isso usa-se o "Horário geral". Em ambos os modelos as aulas duram 50 min e a tarde começa às 13:00.
 const { pool } = require('./db');
 
@@ -107,7 +107,7 @@ function validarTempos(lista) {
   return { tempos };
 }
 
-// Tempos de uma escola: os definidos em Definições, ou o horário padrão
+// Tempos de uma escola: os definidos no painel, ou o horário padrão
 async function temposDaEscola(escolaId) {
   const [[escola]] = await pool.query('SELECT tempos FROM escolas WHERE id = ?', [escolaId]);
   if (!escola || !escola.tempos) return TEMPOS_PADRAO;
@@ -125,6 +125,40 @@ function aulasForaDosTempos(aulas, tempos) {
   const inicios = new Set(letivos(tempos).map((t) => t.inicio));
   const fins = new Set(letivos(tempos).map((t) => t.fim));
   return aulas.filter((a) => !inicios.has(hhmm(a.hora_inicio)) || !fins.has(hhmm(a.hora_fim)));
+}
+
+// Grava os tempos enviados pelo formulário (campos repetidos inicio[], fim[], tipo[]; "repor" volta ao padrão).
+// Usado no painel da plataforma. Devolve { erro, linhas } ou { success, aviso }.
+async function guardarTemposDoFormulario(escolaId, body) {
+  const lista = (v) => (v === undefined ? [] : [].concat(v));
+  let tempos = null;
+  if (!body.repor) {
+    const inicios = lista(body.inicio);
+    const fins = lista(body.fim);
+    const tipos = lista(body.tipo);
+    const linhas = inicios
+      .map((inicio, i) => ({ inicio, fim: fins[i], intervalo: tipos[i] === 'intervalo' }))
+      .filter((t) => String(t.inicio || '').trim() || String(t.fim || '').trim()); // linhas vazias ignoradas
+    const validacao = validarTempos(linhas);
+    if (validacao.erro) return { erro: `Horário não guardado: ${validacao.erro}`, linhas };
+    tempos = validacao.tempos;
+  }
+
+  await pool.query('UPDATE escolas SET tempos = ? WHERE id = ?', [tempos ? JSON.stringify(tempos) : null, escolaId]);
+
+  // Aulas já registadas (do ano em vigor) que deixam de coincidir com os tempos
+  const [aulas] = await pool.query(
+    `SELECT h.hora_inicio, h.hora_fim FROM horarios h JOIN turmas t ON t.id = h.turma_id
+     WHERE h.escola_id = ? AND t.ano_letivo_id = (SELECT ano_letivo_id FROM escolas WHERE id = ?)`, [escolaId, escolaId]
+  );
+  const fora = aulasForaDosTempos(aulas, tempos || TEMPOS_PADRAO).length;
+  const modelo = modeloDosTempos(tempos || TEMPOS_PADRAO);
+  return {
+    success: `Horário da escola guardado: ${modelo ? MODELOS_HORARIO[modelo].nome : 'personalizado'}.`,
+    aviso: fora
+      ? `${fora} ${fora === 1 ? 'aula do horário não coincide' : 'aulas do horário não coincidem'} com estes tempos e podem não aparecer na grelha. Ajuste-as em Horários.`
+      : null
+  };
 }
 
 // grelha[dia][inicioDoBloco] = aulas que ocupam esse bloco (uma aula longa ocupa vários blocos)
@@ -148,5 +182,5 @@ function montarGrelha(aulas, tempos = TEMPOS_PADRAO) {
 
 module.exports = {
   DIAS_SEMANA, DIA_SEMANA_JS, MODELOS_HORARIO, MODELO_PADRAO, TEMPOS_PADRAO, INICIO_TARDE, modeloDosTempos,
-  labelDia, turnoDeHora, letivos, validarTempos, temposDaEscola, aulasForaDosTempos, montarGrelha
+  labelDia, turnoDeHora, letivos, validarTempos, temposDaEscola, aulasForaDosTempos, montarGrelha, guardarTemposDoFormulario
 };

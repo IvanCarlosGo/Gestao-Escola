@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { pool } = require('../config/db');
-const { ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma, anoLetivoAtual } = require('../config/ui');
+const { ANOS_ESCOLARES, LETRAS_TURMA, NOME_TURMA_VALIDO, partesTurma, nomeTurma } = require('../config/ui');
 
 // Formulário com dois dropdowns (Ano + Turma); o nome "10ºA" é montado a partir deles.
 // Na Turma há a opção "Outro nome", para turmas como "10º ASIBD1".
@@ -42,18 +42,19 @@ router.get('/', async (req, res, next) => {
         (SELECT COUNT(*) FROM horarios h WHERE h.turma_id = t.id
           OR h.id IN (SELECT horario_id FROM horario_turmas_juntas WHERE turma_id = t.id)) AS total_aulas
       FROM turmas t
-      WHERE t.escola_id = ?
+      WHERE t.escola_id = ? AND t.ano_letivo_id = ?
       ORDER BY t.nome ASC
-    `, [req.escolaId]);
+    `, [req.escolaId, req.anoLetivoId]);
 
     const [disciplinas] = await pool.query(`
       SELECT d.*,
         (SELECT COUNT(DISTINCT pd.professor_id) FROM professor_disciplinas pd WHERE pd.disciplina_id = d.id) AS total_professores,
-        (SELECT COUNT(*) FROM horarios h WHERE h.disciplina_id = d.id) AS total_aulas
+        (SELECT COUNT(*) FROM horarios h JOIN turmas t ON t.id = h.turma_id
+          WHERE h.disciplina_id = d.id AND t.ano_letivo_id = ?) AS total_aulas
       FROM disciplinas d
       WHERE d.escola_id = ?
       ORDER BY d.nome ASC
-    `, [req.escolaId]);
+    `, [req.anoLetivoId, req.escolaId]);
 
     res.render('turmas/list', {
       pageTitle: 'Turmas e disciplinas',
@@ -78,7 +79,7 @@ router.post('/', async (req, res, next) => {
   const turma = dadosDoForm(req.body);
   try {
     if (turma.erro) return renderForm(res, turma, turma.erro);
-    await pool.query('INSERT INTO turmas (escola_id, nome, ano_letivo) VALUES (?, ?, ?)', [req.escolaId, turma.nome, anoLetivoAtual()]);
+    await pool.query('INSERT INTO turmas (escola_id, nome, ano_letivo, ano_letivo_id) VALUES (?, ?, ?, ?)', [req.escolaId, turma.nome, req.anoLetivo.nome, req.anoLetivoId]);
     res.redirect(`/turmas?success=${encodeURIComponent(`Turma ${turma.nome} criada com sucesso.`)}`);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return renderForm(res, turma, `Já existe a turma ${turma.nome}.`);
