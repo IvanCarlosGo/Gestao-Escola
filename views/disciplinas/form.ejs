@@ -8,12 +8,12 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-book' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'ico-book' }) %>
 
       <main class="content-body">
 
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="form-card">
@@ -27,7 +27,7 @@
 
             <div class="form-actions">
               <a href="/turmas#disciplinas" class="btn btn-outline">Cancelar</a>
-              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+              <button type="submit" class="btn btn-primary"><i class="ico ico-floppy-disk"></i> Guardar</button>
             </div>
           </form>
         </div>

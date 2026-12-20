@@ -23,20 +23,24 @@
         <div class="form-card modal-like">
           <div class="modal-header">
             <h3><%= nova ? 'Registar falta' : 'Editar falta' %></h3>
-            <a href="/faltas" class="modal-close" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></a>
+            <a href="/faltas" class="modal-close" aria-label="Fechar"><i class="ico ico-xmark"></i></a>
           </div>
 
           <form method="POST" action="<%= nova ? '/faltas' : '/faltas/' + falta.id + '?_method=PUT' %>" enctype="multipart/form-data" class="modal-body" id="formFalta">
 
             <% if (error) { %>
-              <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+              <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
             <% } %>
 
             <% if (deLote) { %>
               <div class="info-box">
-                <i class="fa-solid fa-circle-info"></i>
+                <i class="ico ico-circle-info"></i>
                 <span>Falta de <strong><%= nomeOrigem(falta.origem).toLowerCase() %></strong> · <%= falta.tempos %> tempos. As alterações aplicam-se a todos os tempos deste registo.</span>
               </div>
+            <% } %>
+
+            <% if (!nova && falta.registado_por_nome) { %>
+              <p class="falta-autor"><i class="ico ico-user"></i> Registada por <strong><%= falta.registado_por_nome %></strong><% if (falta.criado_em) { const c = new Date(falta.criado_em); const d2 = (n) => String(n).padStart(2, '0'); %> em <%= `${d2(c.getDate())}/${d2(c.getMonth() + 1)}/${c.getFullYear()} às ${d2(c.getHours())}:${d2(c.getMinutes())}` %><% } %></p>
             <% } %>
 
             <% if (nova) { %>
@@ -152,7 +156,7 @@
               <% if (falta.anexo) { %>
                 <div class="anexo-atual">
                   <a href="/faltas/<%= falta.id %>/anexo" target="_blank" rel="noopener" class="anexo-link">
-                    <i class="fa-solid fa-paperclip"></i> <%= falta.anexo_nome || 'Ver anexo' %>
+                    <i class="ico ico-paperclip"></i> <%= falta.anexo_nome || 'Ver anexo' %>
                   </a>
                   <label class="checkbox-row anexo-remover">
                     <input type="checkbox" name="remover_anexo" value="1"> Remover
@@ -177,7 +181,7 @@
             <div class="modal-actions">
               <a href="/faltas" class="btn btn-outline">Cancelar</a>
               <button type="submit" class="btn btn-primary">
-                <% if (nova) { %><i class="fa-solid fa-plus"></i> Registar<% } else { %>Guardar<% } %>
+                <% if (nova) { %><i class="ico ico-plus"></i> Registar<% } else { %>Guardar<% } %>
               </button>
             </div>
           </form>

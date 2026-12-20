@@ -231,7 +231,7 @@ router.post('/', receberAnexo, async (req, res, next) => {
     const lote = deAula ? null : crypto.randomBytes(12).toString('hex');
     const comuns = [
       motivo || null, justificada ? 1 : 0, observacoes ? String(observacoes).slice(0, 2000) : null,
-      anexo && anexo.nome, anexo && anexo.original
+      anexo && anexo.nome, anexo && anexo.original, req.utilizador.id, req.utilizador.nome
     ];
     const linhas = aulas.length
       ? aulas.map((a) => [req.escolaId, professor.id, a.id, data_falta, a.inicio, a.fim, tipo, 'aula', null, substituto, ...comuns])
@@ -241,7 +241,7 @@ router.post('/', receberAnexo, async (req, res, next) => {
       ]);
     await pool.query(
       `INSERT INTO faltas (escola_id, professor_id, horario_id, data_falta, hora_inicio, hora_fim, tipo, origem, lote, substituto,
-         motivo, justificada, observacoes, anexo, anexo_nome)
+         motivo, justificada, observacoes, anexo, anexo_nome, registado_por, registado_por_nome)
        VALUES ?`,
       [linhas]
     );

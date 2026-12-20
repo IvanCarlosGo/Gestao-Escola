@@ -29,7 +29,7 @@
         <span class="grid-progress-bar"><span style="width: <%= Math.round((resumo.blocosOcupados / resumo.totalBlocos) * 100) %>%"></span></span>
         <%= resumo.blocosOcupados %> de <%= resumo.totalBlocos %> blocos preenchidos
       </span>
-      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><i class="fa-solid fa-print"></i> Imprimir</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><i class="ico ico-print"></i> Imprimir</button>
     </div>
   </div>
 
@@ -72,12 +72,12 @@
                   <% } else if (ocupam.length === 0) { %>
                     <button type="button" class="cell-add" data-nova-aula data-dia="<%= d.key %>" data-inicio="<%= slot.inicio %>"
                             aria-label="Adicionar aula: <%= d.label %>, <%= slot.inicio %>">
-                      <i class="fa-solid fa-plus"></i>
+                      <i class="ico ico-plus"></i>
                     </button>
                   <% } else { %>
                     <% if (conflito) { %>
                       <span class="conflict-flag" title="<%= porProfessor ? 'O professor tem duas aulas no mesmo bloco' : 'Duas aulas da turma no mesmo bloco' %>">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Conflito
+                        <i class="ico ico-triangle-exclamation"></i> Conflito
                       </span>
                     <% } %>
                     <% ocupam.forEach(a => { const c = cor(a); %>
@@ -87,11 +87,11 @@
                           <strong><%= a.disciplina_nome %></strong>
                           <span><%= porProfessor ? a.turma_nome : a.professor_nome %></span>
                           <% if (!porProfessor && a.juntasCom && a.juntasCom.length) { %>
-                            <span class="lesson-junta-tag" title="Aula junta: dada ao mesmo tempo a <%= a.turma_nome %>"><i class="fa-solid fa-link"></i> com <%= a.juntasCom.map((t) => t.nome).join(', ') %></span>
+                            <span class="lesson-junta-tag" title="Aula junta: dada ao mesmo tempo a <%= a.turma_nome %>"><i class="ico ico-link"></i> com <%= a.juntasCom.map((t) => t.nome).join(', ') %></span>
                           <% } %>
-                          <% if (a.sala) { %><span class="lesson-room"><i class="fa-solid fa-door-open"></i> <%= a.sala %></span><% } %>
+                          <% if (a.sala) { %><span class="lesson-room"><i class="ico ico-door-open"></i> <%= a.sala %></span><% } %>
                         <% } else { %>
-                          <span class="lesson-cont-label"><i class="fa-solid fa-arrow-turn-up fa-rotate-90"></i> <%= a.disciplina_nome %> (cont.)</span>
+                          <span class="lesson-cont-label"><i class="ico ico-arrow-turn-up ico-rodar-90"></i> <%= a.disciplina_nome %> (cont.)</span>
                         <% } %>
                       </<%- editavel ? 'button' : 'div' %>>
                     <% }) %>
@@ -115,7 +115,7 @@
         <h3 id="aulaModalTitulo">Nova aula</h3>
         <p class="modal-subtitle" id="aulaModalQuando"></p>
       </div>
-      <button type="button" class="modal-close" data-fechar-aula aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" class="modal-close" data-fechar-aula aria-label="Fechar"><i class="ico ico-xmark"></i></button>
     </div>
 
     <form method="POST" action="/horarios" class="modal-body" id="aulaForm">
@@ -146,7 +146,7 @@
       <% } %>
 
       <details class="form-group aula-juntas" id="aulaJuntasBox">
-        <summary><i class="fa-solid fa-link"></i> Juntar com outras turmas <span class="hint" id="aulaJuntasResumo"></span></summary>
+        <summary><i class="ico ico-link"></i> Juntar com outras turmas <span class="hint" id="aulaJuntasResumo"></span></summary>
         <span class="field-hint">Para uma aula dada a várias turmas ao mesmo tempo (ex.: 11º CR e 11º EE juntos). Conta como uma só aula do professor.</span>
         <input type="search" class="aula-juntas-filtro" id="aulaJuntasFiltro" placeholder="Filtrar turmas…" data-sem-pesquisa>
         <div class="chip-grid aula-juntas-lista" id="aulaJuntas"></div>
@@ -165,7 +165,7 @@
 
       <div class="modal-actions">
         <button type="submit" form="aulaDeleteForm" class="btn btn-danger-ghost modal-delete" id="aulaEliminar" hidden>
-          <i class="fa-regular fa-trash-can"></i> Eliminar
+          <i class="ico ico-trash-can"></i> Eliminar
         </button>
         <button type="button" class="btn btn-outline" data-fechar-aula>Cancelar</button>
         <button type="submit" class="btn btn-primary">Guardar</button>

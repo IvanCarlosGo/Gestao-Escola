@@ -10,39 +10,39 @@
     <div class="main-content">
       <%- include('partials/topbar', {
         pageSubtitle: 'Resumo da assiduidade dos professores e das aulas a decorrer agora.',
-        pageAction: '<a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Registar falta</a>'
+        pageAction: '<a href="/faltas/nova" class="btn btn-primary"><i class="ico ico-plus"></i> Registar falta</a>'
       }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
 
         <div class="kpi-grid">
           <div class="kpi-card">
-            <div class="kpi-icon blue"><i class="fa-solid fa-user-group"></i></div>
+            <div class="kpi-icon blue"><i class="ico ico-user-group"></i></div>
             <div>
               <div class="kpi-label">Total de Professores</div>
               <div class="kpi-value"><%= stats.totalProfessores %></div>
-              <a href="/professores" class="kpi-link">Ver todos <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="/professores" class="kpi-link">Ver todos <i class="ico ico-arrow-right"></i></a>
             </div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-icon red"><i class="fa-regular fa-calendar-xmark"></i></div>
+            <div class="kpi-icon red"><i class="ico ico-calendar-xmark"></i></div>
             <div>
               <div class="kpi-label">Faltas no Mês Atual</div>
               <div class="kpi-value"><%= stats.totalFaltasMes %></div>
               <% if (diasDeFalta(stats.totalFaltasMes)) { %><div class="kpi-sub">= <%= equivalenciaDias(stats.totalFaltasMes) %></div><% } %>
-              <a href="/faltas" class="kpi-link">Ver registos <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="/faltas" class="kpi-link">Ver registos <i class="ico ico-arrow-right"></i></a>
             </div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-icon green"><i class="fa-solid fa-percent"></i></div>
+            <div class="kpi-icon green"><i class="ico ico-percent"></i></div>
             <div>
               <div class="kpi-label">Taxa de Assiduidade</div>
               <div class="kpi-value"><%= stats.taxaAssiduidade %>%</div>
-              <a href="/faltas" class="kpi-link">Ver registos <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="/faltas" class="kpi-link">Ver registos <i class="ico ico-arrow-right"></i></a>
             </div>
           </div>
         </div>
@@ -63,14 +63,14 @@
                   <% if (haSemBloco) { %><option value="sem">Sem bloco</option><% } %>
                 </select>
               <% } %>
-              <span class="now-time"><i class="fa-regular fa-clock"></i> <%= momentoAtual %></span>
-              <a href="/horarios" class="link">Ver horários <i class="fa-solid fa-arrow-right"></i></a>
+              <span class="now-time"><i class="ico ico-clock"></i> <%= momentoAtual %></span>
+              <a href="/horarios" class="link">Ver horários <i class="ico ico-arrow-right"></i></a>
             </div>
           </div>
 
           <% if (aulasAgora.length === 0) { %>
             <div class="now-empty">
-              <i class="fa-regular fa-calendar"></i>
+              <i class="ico ico-calendar"></i>
               <span>
                 Nenhum professor tem aula neste momento.
                 <% if (proximaAula) { %>Próxima aula hoje às <strong><%= proximaAula.hora_inicio.slice(0, 5) %></strong>.<% } %>
@@ -120,7 +120,7 @@
                 </tbody>
               </table>
               <div class="now-empty" id="nowVazioBloco" hidden>
-                <i class="fa-regular fa-building"></i>
+                <i class="ico ico-building"></i>
                 <span>Nenhum professor tem aula neste bloco neste momento.</span>
               </div>
             </div>
@@ -139,12 +139,12 @@
           <div class="card">
             <div class="card-header">
               <h3>Últimas Faltas Registadas</h3>
-              <a href="/faltas" class="link">Ver todas <i class="fa-solid fa-arrow-right"></i></a>
+              <a href="/faltas" class="link">Ver todas <i class="ico ico-arrow-right"></i></a>
             </div>
 
             <% if (faltasRecentes.length === 0) { %>
               <div class="empty-state">
-                <i class="fa-regular fa-calendar-check"></i>
+                <i class="ico ico-calendar-check"></i>
                 <p>Ainda não existem faltas registadas.</p>
               </div>
             <% } else { %>

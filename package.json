@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "painel": "node painel/server.js",
     "seed:admin": "node painel/seeder.js",
-    "marca:icones": "node tools/marca/gerar-icones.js"
+    "marca:icones": "node tools/marca/gerar-icones.js",
+    "marca:icones-ui": "node tools/marca/gerar-icones-ui.js"
   },
   "keywords": [
     "escola",

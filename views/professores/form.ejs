@@ -8,12 +8,12 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-chalkboard-user' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'ico-chalkboard-user' }) %>
 
       <main class="content-body">
 
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="form-card">
@@ -26,12 +26,12 @@
                   <%# Pré-visualização: mostra logo a foto escolhida, antes de guardar %>
                   <div class="foto-previa" id="fotoPrevia" data-original="<%= fotoAtual %>">
                     <img id="fotoPreviaImg" <% if (fotoAtual) { %>src="<%= fotoAtual %>"<% } else { %>hidden<% } %> alt="Pré-visualização da fotografia">
-                    <span class="foto-previa-iniciais <%= avatarCor(professor.id || professor.nome || '') %>" id="fotoPreviaIniciais" <%= fotoAtual ? 'hidden' : '' %>><%= professor.nome ? iniciais(professor.nome) : '' %><% if (!professor.nome) { %><i class="fa-solid fa-user"></i><% } %></span>
+                    <span class="foto-previa-iniciais <%= avatarCor(professor.id || professor.nome || '') %>" id="fotoPreviaIniciais" <%= fotoAtual ? 'hidden' : '' %>><%= professor.nome ? iniciais(professor.nome) : '' %><% if (!professor.nome) { %><i class="ico ico-user"></i><% } %></span>
                   </div>
                   <div class="foto-campo-opcoes">
                     <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" id="fotoInput">
                     <span class="foto-estado" id="fotoEstado" aria-live="polite"></span>
-                    <button type="button" class="btn btn-outline btn-sm" id="fotoAnular" hidden><i class="fa-solid fa-rotate-left"></i> Anular escolha</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="fotoAnular" hidden><i class="ico ico-rotate-left"></i> Anular escolha</button>
                     <% if (fotoAtual) { %>
                       <label class="checkbox-row"><input type="checkbox" name="remover_foto" value="1" id="fotoRemover"> Remover fotografia</label>
                     <% } %>
@@ -82,7 +82,7 @@
             <div class="form-actions">
               <a href="/professores" class="btn btn-outline">Cancelar</a>
               <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk"></i> Guardar
+                <i class="ico ico-floppy-disk"></i> Guardar
               </button>
             </div>
           </form>
@@ -153,7 +153,7 @@
           const partes = nome.value.trim().split(/\s+/).filter(Boolean);
           const txt = !partes.length ? '' : partes.length === 1 ? partes[0].slice(0, 2) : partes[0][0] + partes[partes.length - 1][0];
           if (txt) iniciais.textContent = txt.toUpperCase();
-          else iniciais.innerHTML = '<i class="fa-solid fa-user"></i>';
+          else iniciais.innerHTML = '<i class="ico ico-user"></i>';
         });
       }
     })();

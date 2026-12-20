@@ -8,15 +8,15 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-clock-rotate-left', pageSubtitle: 'Consulte, filtre e faça a gestão de todas as faltas registadas.' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'ico-clock-rotate-left', pageSubtitle: 'Consulte, filtre e faça a gestão de todas as faltas registadas.' }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="page-toolbar">
@@ -25,15 +25,15 @@
             <%# Exportar o que está filtrado (o PDF conta só as faltas: os atrasos ficam de fora) %>
             <% const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v)).toString(); %>
             <details class="menu-exportar">
-              <summary class="btn btn-outline"><i class="fa-solid fa-file-export"></i> Exportar <i class="fa-solid fa-chevron-down"></i></summary>
+              <summary class="btn btn-outline"><i class="ico ico-file-export"></i> Exportar <i class="ico ico-chevron-down"></i></summary>
               <div class="menu-exportar-lista">
                 <span class="menu-exportar-nota">Mapa de faltas do mês (ou de cada mês do período filtrado)</span>
-                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=provisorio"><i class="fa-regular fa-file-pdf"></i> Mapa de faltas — provisório (PDF)</a>
-                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=final"><i class="fa-solid fa-file-pdf"></i> Mapa de faltas — final, para assinar (PDF)</a>
-                <a href="/relatorios/exportar.csv?<%= qs %>"><i class="fa-regular fa-file-excel"></i> Lista para Excel (CSV)</a>
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=provisorio"><i class="ico ico-file-pdf"></i> Mapa de faltas — provisório (PDF)</a>
+                <a href="/relatorios/exportar.pdf?<%= qs %>&versao=final"><i class="ico ico-file-pdf"></i> Mapa de faltas — final, para assinar (PDF)</a>
+                <a href="/relatorios/exportar.csv?<%= qs %>"><i class="ico ico-file-excel"></i> Lista para Excel (CSV)</a>
               </div>
             </details>
-            <a href="/faltas/nova" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Registar falta</a>
+            <a href="/faltas/nova" class="btn btn-primary"><i class="ico ico-plus"></i> Registar falta</a>
           </div>
         </div>
 
@@ -74,15 +74,15 @@
           </span>
 
           <div class="filters-actions">
-            <a href="/faltas" class="btn btn-soft btn-sm"><i class="fa-solid fa-rotate-left"></i> Limpar</a>
-            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Filtrar</button>
+            <a href="/faltas" class="btn btn-soft btn-sm"><i class="ico ico-rotate-left"></i> Limpar</a>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-filter"></i> Filtrar</button>
           </div>
         </form>
 
         <% if (faltas.length === 0) { %>
           <div class="table-wrap">
             <div class="empty-state">
-              <i class="fa-regular fa-calendar-check"></i>
+              <i class="ico ico-calendar-check"></i>
               <p>Nenhuma falta encontrada para os filtros selecionados.</p>
             </div>
           </div>
@@ -97,6 +97,7 @@
                   <th>Tipo</th>
                   <th>Motivo</th>
                   <th>Estado</th>
+                  <th>Registada por</th>
                   <th></th>
                 </tr>
               </thead>
@@ -128,26 +129,27 @@
                     <td class="cell-muted">
                       <%= f.motivo || '—' %>
                       <% if (f.anexo) { %>
-                        <a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo: <%= f.anexo_nome || '' %>"><i class="fa-solid fa-paperclip"></i></a>
+                        <a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo: <%= f.anexo_nome || '' %>"><i class="ico ico-paperclip"></i></a>
                       <% } %>
                     </td>
                     <td>
                       <form action="/faltas/<%= f.id %>/justificar" method="POST">
                         <button type="submit" class="badge <%= f.justificada ? 'badge-success' : 'badge-danger' %>" style="border:none; cursor:pointer;">
-                          <i class="fa-solid <%= f.justificada ? 'fa-check' : 'fa-xmark' %>"></i>
+                          <i class="ico <%= f.justificada ? 'ico-check' : 'ico-xmark' %>"></i>
                           <%= f.justificada ? 'Justificada' : 'Por justificar' %>
                         </button>
                       </form>
                     </td>
+                    <td class="cell-muted"><%= f.registado_por_nome || '—' %></td>
                     <td>
                       <div class="actions-cell">
                         <a href="/faltas/<%= f.id %>/editar" class="btn btn-outline btn-sm" title="Editar">
-                          <i class="fa-solid fa-pen"></i>
+                          <i class="ico ico-pen"></i>
                         </a>
                         <% if (ehAdmin) { %>
                         <form action="/faltas/<%= f.id %>?_method=DELETE" method="POST" data-confirm="<%= f.lote ? `Eliminar esta falta de ${nomeOrigem(f.origem).toLowerCase()} (${f.tempos} tempos)?` : 'Eliminar esta falta?' %>">
                           <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar">
-                            <i class="fa-solid fa-trash"></i>
+                            <i class="ico ico-trash"></i>
                           </button>
                         </form>
                         <% } %>

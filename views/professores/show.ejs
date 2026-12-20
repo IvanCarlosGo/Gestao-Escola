@@ -13,15 +13,15 @@
       <main class="content-body">
 
         <div class="detail-title">
-          <a href="/professores" class="back-link" aria-label="Voltar"><i class="fa-solid fa-arrow-left"></i></a>
+          <a href="/professores" class="back-link" aria-label="Voltar"><i class="ico ico-arrow-left"></i></a>
           <h1>Detalhe do Professor</h1>
         </div>
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <%
@@ -35,12 +35,12 @@
               <% const urlFoto = '/professores/' + professor.id + '/foto?v=' + encodeURIComponent(professor.foto); %>
               <button type="button" class="perfil-foto" data-ampliar-foto title="Ver a fotografia em tamanho maior">
                 <img src="<%= urlFoto %>" alt="Fotografia de <%= professor.nome %>">
-                <span class="perfil-foto-lupa"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
+                <span class="perfil-foto-lupa"><i class="ico ico-magnifying-glass-plus"></i></span>
               </button>
               <dialog class="foto-ampliada" id="fotoAmpliada" aria-label="Fotografia de <%= professor.nome %>">
                 <img src="<%= urlFoto %>" alt="Fotografia de <%= professor.nome %>">
                 <div class="foto-ampliada-legenda"><%= professor.nome %></div>
-                <button type="button" class="foto-ampliada-fechar" data-fechar-foto aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="foto-ampliada-fechar" data-fechar-foto aria-label="Fechar"><i class="ico ico-xmark"></i></button>
               </dialog>
             <% } else { %>
               <%- include('../partials/avatar-professor', { id: professor.id, nome: professor.nome, foto: null, tamanho: 'lg' }) %>
@@ -49,9 +49,9 @@
               <h2><%= professor.nome %></h2>
               <div class="subject"><%= disciplinas.length ? disciplinas.map(d => d.nome).join(', ') : 'Sem disciplina atribuída' %></div>
               <div class="profile-meta">
-                <% if (professor.email) { %><span><i class="fa-regular fa-envelope"></i> <%= professor.email %></span><% } %>
-                <% if (professor.telefone) { %><span><i class="fa-solid fa-phone"></i> <%= professor.telefone %></span><% } %>
-                <% if (turmas.length) { %><span><i class="fa-solid fa-people-group"></i> <%= turmas.map(t => t.nome).join(', ') %></span><% } %>
+                <% if (professor.email) { %><span><i class="ico ico-envelope"></i> <%= professor.email %></span><% } %>
+                <% if (professor.telefone) { %><span><i class="ico ico-phone"></i> <%= professor.telefone %></span><% } %>
+                <% if (turmas.length) { %><span><i class="ico ico-people-group"></i> <%= turmas.map(t => t.nome).join(', ') %></span><% } %>
               </div>
             </div>
             <div class="profile-actions">
@@ -60,7 +60,7 @@
               <% } else { %>
                 <span class="badge badge-muted">Inativo</span>
               <% } %>
-              <% if (ehAdmin) { %><a href="/professores/<%= professor.id %>/editar" class="btn btn-outline btn-sm" title="Editar perfil"><i class="fa-solid fa-pen"></i> Editar</a><% } %>
+              <% if (ehAdmin) { %><a href="/professores/<%= professor.id %>/editar" class="btn btn-outline btn-sm" title="Editar perfil"><i class="ico ico-pen"></i> Editar</a><% } %>
             </div>
           </div>
 
@@ -96,13 +96,13 @@
               <div class="card-header">
                 <h3>Histórico de faltas</h3>
                 <span class="toolbar-actions">
-                  <a href="/faltas/nova?professor_id=<%= professor.id %>" class="link"><i class="fa-solid fa-plus"></i> Adicionar falta</a>
-                  <a href="/faltas?professor_id=<%= professor.id %>" class="link">Abrir em Registos <i class="fa-solid fa-arrow-right"></i></a>
+                  <a href="/faltas/nova?professor_id=<%= professor.id %>" class="link"><i class="ico ico-plus"></i> Adicionar falta</a>
+                  <a href="/faltas?professor_id=<%= professor.id %>" class="link">Abrir em Registos <i class="ico ico-arrow-right"></i></a>
                 </span>
               </div>
               <% if (faltas.length === 0) { %>
                 <div class="empty-state">
-                  <i class="fa-regular fa-calendar-check"></i>
+                  <i class="ico ico-calendar-check"></i>
                   <p>Este professor ainda não tem faltas registadas.</p>
                 </div>
               <% } else { %>
@@ -136,7 +136,7 @@
                           </td>
                           <td class="cell-muted">
                             <%= f.motivo || '—' %>
-                            <% if (f.anexo) { %><a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo"><i class="fa-solid fa-paperclip"></i></a><% } %>
+                            <% if (f.anexo) { %><a href="/faltas/<%= f.id %>/anexo" target="_blank" rel="noopener" class="anexo-icone" title="Ver anexo"><i class="ico ico-paperclip"></i></a><% } %>
                           </td>
                           <td>
                             <% if (f.justificada) { %>
@@ -146,7 +146,7 @@
                             <% } %>
                           </td>
                           <td>
-                            <a href="/faltas/<%= f.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <a href="/faltas/<%= f.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="ico ico-pen"></i></a>
                           </td>
                         </tr>
                       <% }) %>
@@ -160,7 +160,7 @@
           <% if (tab === 'horario') { %>
             <% if (ehAdmin && disciplinas.length === 0) { %>
               <div class="info-box horario-hint">
-                <i class="fa-solid fa-circle-info"></i>
+                <i class="ico ico-circle-info"></i>
                 <span>Dica: indique as disciplinas deste professor em <a href="/professores/<%= professor.id %>/editar"><strong>Editar</strong></a> — assim aparecem primeiro (e são escolhidas automaticamente) ao clicar na grelha.</span>
               </div>
             <% } %>

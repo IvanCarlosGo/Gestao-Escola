@@ -8,12 +8,12 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-people-group' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'ico-people-group' }) %>
 
       <main class="content-body">
 
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="form-card">
@@ -31,7 +31,7 @@
               <% if (turma.id && turma.nome && !partes.ano && !partes.letra) { %>
                 <div class="form-group full">
                   <div class="info-box">
-                    <i class="fa-solid fa-circle-info"></i>
+                    <i class="ico ico-circle-info"></i>
                     <span>O nome atual "<strong><%= turma.nome %></strong>" não segue o formato ano + turma. Escolha o ano e a turma para o atualizar.</span>
                   </div>
                 </div>
@@ -74,7 +74,7 @@
 
             <div class="form-actions">
               <a href="/turmas" class="btn btn-outline">Cancelar</a>
-              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+              <button type="submit" class="btn btn-primary"><i class="ico ico-floppy-disk"></i> Guardar</button>
             </div>
           </form>
         </div>

@@ -6,16 +6,16 @@
     <h2><%= escola.nome %></h2>
     <div class="profile-meta">
       <% if (escola.ativo) { %><span class="badge badge-success">Ativa</span><% } else { %><span class="badge badge-danger">Suspensa — os utilizadores não conseguem entrar</span><% } %>
-      <span><i class="fa-regular fa-calendar"></i> Registada em <%= dataCurta(escola.criado_em) %></span>
+      <span><i class="ico ico-calendar"></i> Registada em <%= dataCurta(escola.criado_em) %></span>
       <span><span class="cor-ponto" style="--ponto: <%= escola.cor || '#223C2F' %>"></span>Cor <%= escola.cor || 'por omissão' %></span>
     </div>
   </div>
   <div class="profile-actions">
-    <a href="/escolas/<%= escola.id %>/editar" class="btn btn-outline btn-sm"><i class="fa-solid fa-pen"></i> Editar</a>
+    <a href="/escolas/<%= escola.id %>/editar" class="btn btn-outline btn-sm"><i class="ico ico-pen"></i> Editar</a>
     <form method="POST" action="/escolas/<%= escola.id %>/estado"
           data-confirm="<%= escola.ativo ? 'Suspender ' + escola.nome + '? Nenhum utilizador desta escola consegue entrar enquanto estiver suspensa.' : 'Reativar ' + escola.nome + '?' %>">
       <button type="submit" class="btn btn-sm <%= escola.ativo ? 'btn-danger-ghost' : 'btn-primary' %>">
-        <i class="fa-solid <%= escola.ativo ? 'fa-pause' : 'fa-play' %>"></i> <%= escola.ativo ? 'Suspender' : 'Reativar' %>
+        <i class="ico <%= escola.ativo ? 'ico-pause' : 'ico-play' %>"></i> <%= escola.ativo ? 'Suspender' : 'Reativar' %>
       </button>
     </form>
   </div>
@@ -34,15 +34,15 @@
   <div class="card-header">
     <h3>Contas da escola</h3>
     <div class="grid-header-actions">
-      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=admin" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-tie"></i> Administrador</a>
-      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=secretaria" class="btn btn-outline btn-sm"><i class="fa-solid fa-user"></i> Secretaria</a>
-      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=continuo" class="btn btn-outline btn-sm"><i class="fa-solid fa-mobile-screen"></i> Contínuo</a>
+      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=admin" class="btn btn-primary btn-sm"><i class="ico ico-user-tie"></i> Administrador</a>
+      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=secretaria" class="btn btn-outline btn-sm"><i class="ico ico-user"></i> Secretaria</a>
+      <a href="/utilizadores/novo?escola_id=<%= escola.id %>&perfil=continuo" class="btn btn-outline btn-sm"><i class="ico ico-mobile-screen"></i> Contínuo</a>
     </div>
   </div>
 
   <% if (contas.length === 0) { %>
     <div class="empty-state">
-      <i class="fa-solid fa-users"></i>
+      <i class="ico ico-users"></i>
       <p>Esta escola ainda não tem contas. Comece pelo administrador.</p>
     </div>
   <% } else { %>
@@ -58,14 +58,14 @@
               <td><% if (c.ativo) { %><span class="badge badge-success">Ativa</span><% } else { %><span class="badge badge-muted">Desativada</span><% } %></td>
               <td class="th-actions">
                 <div class="actions-cell" style="justify-content: center;">
-                  <a href="/utilizadores/<%= c.id %>/editar?voltar=escola" class="btn btn-outline btn-sm btn-icon" title="Editar / redefinir palavra-passe"><i class="fa-solid fa-pen"></i></a>
+                  <a href="/utilizadores/<%= c.id %>/editar?voltar=escola" class="btn btn-outline btn-sm btn-icon" title="Editar / redefinir palavra-passe"><i class="ico ico-pen"></i></a>
                   <form method="POST" action="/utilizadores/<%= c.id %>/estado">
                     <input type="hidden" name="voltar" value="escola">
-                    <button type="submit" class="btn btn-outline btn-sm btn-icon" title="<%= c.ativo ? 'Desativar' : 'Ativar' %>"><i class="fa-solid <%= c.ativo ? 'fa-user-slash' : 'fa-user-check' %>"></i></button>
+                    <button type="submit" class="btn btn-outline btn-sm btn-icon" title="<%= c.ativo ? 'Desativar' : 'Ativar' %>"><i class="ico <%= c.ativo ? 'ico-user-slash' : 'ico-user-check' %>"></i></button>
                   </form>
                   <form method="POST" action="/utilizadores/<%= c.id %>?_method=DELETE" data-confirm="Eliminar a conta de <%= c.nome %>?">
                     <input type="hidden" name="voltar" value="escola">
-                    <button type="submit" class="btn btn-danger-ghost btn-sm btn-icon" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
+                    <button type="submit" class="btn btn-danger-ghost btn-sm btn-icon" title="Eliminar"><i class="ico ico-trash-can"></i></button>
                   </form>
                 </div>
               </td>
@@ -84,7 +84,7 @@
       <p>Só é possível em escolas sem dados. Com professores, turmas ou contas, use <strong>Suspender</strong>.</p>
     </div>
     <form method="POST" action="/escolas/<%= escola.id %>?_method=DELETE" data-confirm="Eliminar definitivamente <%= escola.nome %>?">
-      <button type="submit" class="btn btn-danger-ghost btn-sm"><i class="fa-regular fa-trash-can"></i> Eliminar escola</button>
+      <button type="submit" class="btn btn-danger-ghost btn-sm"><i class="ico ico-trash-can"></i> Eliminar escola</button>
     </form>
   </div>
 </div>

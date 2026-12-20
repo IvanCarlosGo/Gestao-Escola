@@ -10,24 +10,24 @@
     <div class="main-content">
       <%- include('../partials/topbar', {
         pageSubtitle: 'Escolha a turma e clique num bloco da grelha para adicionar ou alterar uma aula.',
-        pageAction: ehAdmin ? '<a href="/importar" class="btn btn-outline"><i class="fa-solid fa-file-import"></i> Importar horários</a>' : ''
+        pageAction: ehAdmin ? '<a href="/importar" class="btn btn-outline"><i class="ico ico-file-import"></i> Importar horários</a>' : ''
       }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <% if (!turma) { %>
           <div class="card">
             <div class="empty-state">
-              <i class="fa-solid fa-people-group"></i>
+              <i class="ico ico-people-group"></i>
               <p>Ainda não existem turmas. Crie uma turma para começar a montar o horário.</p>
-              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nova Turma</a><% } %>
+              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary"><i class="ico ico-plus"></i> Nova Turma</a><% } %>
             </div>
           </div>
         <% } else { %>
@@ -89,11 +89,11 @@
             <div class="card">
               <div class="card-header">
                 <h3>Professores do <%= turma.nome %></h3>
-                <a href="/turmas" class="link">Gerir turmas <i class="fa-solid fa-arrow-right"></i></a>
+                <a href="/turmas" class="link">Gerir turmas <i class="ico ico-arrow-right"></i></a>
               </div>
               <% if (professoresTurma.length === 0) { %>
                 <div class="info-box">
-                  <i class="fa-solid fa-circle-info"></i>
+                  <i class="ico ico-circle-info"></i>
                   <span>Esta turma ainda não tem aulas. Clique num bloco da grelha para adicionar a primeira — os professores aparecem aqui automaticamente.</span>
                 </div>
               <% } else { %>

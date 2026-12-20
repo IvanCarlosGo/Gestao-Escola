@@ -24,7 +24,7 @@
         %>
 
         <div class="previa-origem">
-          <i class="fa-regular fa-file-lines"></i> <strong><%= origem %></strong> · <%= analise.linhas.length %> linha(s) lida(s)
+          <i class="ico ico-file-lines"></i> <strong><%= origem %></strong> · <%= analise.linhas.length %> linha(s) lida(s)
           <a href="/importar" class="link">Escolher outro ficheiro</a>
         </div>
 
@@ -50,14 +50,14 @@
         %>
 
         <% if (locals.temposAplicados) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> Os tempos da escola foram atualizados com os do ficheiro (pode ajustá-los em <a href="/configuracoes#horario-escola">Definições</a>).</div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> Os tempos da escola foram atualizados com os do ficheiro (pode ajustá-los em <a href="/configuracoes#horario-escola">Definições</a>).</div>
         <% } %>
 
         <% if (locals.leitura) { %>
           <%# Horário em grelha (PDF/Excel por professor): o que foi lido do ficheiro, por professor %>
           <div class="card previa-grelha">
             <div class="card-header">
-              <h3><i class="fa-solid fa-table-cells"></i> Horários lidos do ficheiro</h3>
+              <h3><i class="ico ico-table-cells"></i> Horários lidos do ficheiro</h3>
               <span class="badge badge-neutral"><%= leitura.professores.length %> <%= leitura.professores.length === 1 ? 'professor' : 'professores' %> · <%= analise.linhas.length %> aulas</span>
             </div>
             <div class="table-responsive">
@@ -82,14 +82,14 @@
             </div>
             <p class="cell-muted previa-grelha-nota">Aulas iguais seguidas (sem intervalo pelo meio) contam como uma aula de vários tempos. Coord, DT e outras notas não são aulas e não são importadas.</p>
             <% if (leitura.avisos.length) { %>
-              <div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation"></i><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul></div>
+              <div class="alert alert-warning"><i class="ico ico-triangle-exclamation"></i><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul></div>
             <% } %>
           </div>
 
           <% if (leitura.temposDiferentes) { %>
             <%# As horas do ficheiro não são as da escola: as aulas fora dos tempos não aparecem bem na grelha %>
             <div class="alert alert-warning previa-avisos">
-              <i class="fa-solid fa-clock"></i>
+              <i class="ico ico-clock"></i>
               <div>
                 <strong>As horas do ficheiro são diferentes dos tempos da escola.</strong>
                 <div class="previa-tempos">
@@ -99,7 +99,7 @@
                 Se o ficheiro está certo, use os tempos do ficheiro como horário da escola (o mesmo que alterar em Definições).
                 <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
                   <%- camposReanalise({ aplicar_tempos: '1' }) %>
-                  <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-clock-rotate-left"></i> Usar os tempos do ficheiro</button>
+                  <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-clock-rotate-left"></i> Usar os tempos do ficheiro</button>
                 </form>
               </div>
             </div>
@@ -108,12 +108,12 @@
 
         <% if (!ehProf && r.professoresEmFalta && r.professoresEmFalta.length && !opcoes.criarProfessores) { %>
           <div class="alert alert-warning previa-avisos">
-            <i class="fa-solid fa-user-plus"></i>
+            <i class="ico ico-user-plus"></i>
             <div>
               <strong><%= r.professoresEmFalta.length %> professor(es) do ficheiro ainda não existem na escola:</strong> <%= r.professoresEmFalta.join(', ') %>.
               <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
                 <%- camposReanalise({ criar_professores: '1' }) %>
-                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Criar estes professores</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-user-plus"></i> Criar estes professores</button>
                 <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
               </form>
             </div>
@@ -123,14 +123,14 @@
         <% if (!ehProf && r.conflitosComAtual && !opcoes.substituir) { %>
           <%# As aulas já gravadas (ex: de uma importação anterior) chocam com o ficheiro: propor substituí-las %>
           <div class="alert alert-warning previa-avisos">
-            <i class="fa-solid fa-triangle-exclamation"></i>
+            <i class="ico ico-triangle-exclamation"></i>
             <div>
               <strong><%= r.conflitosComAtual %> linha(s) chocam com aulas que já estão gravadas</strong> em <%= r.turmasComConflito.join(', ') %>
               (por exemplo de uma importação anterior).
               Se este ficheiro é o novo horário destas turmas, substitua o horário atual delas: as aulas antigas das turmas do ficheiro são apagadas e trocadas pelas do ficheiro.
               <form method="POST" action="/importar/<%= tipo %>/previa" class="previa-substituir">
                 <%- camposReanalise({ substituir: '1' }) %>
-                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-arrows-rotate"></i> Substituir o horário destas turmas</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-arrows-rotate"></i> Substituir o horário destas turmas</button>
                 <span class="cell-muted">Ainda nada é gravado: verá a nova pré-visualização antes de confirmar.</span>
               </form>
             </div>
@@ -139,7 +139,7 @@
 
         <% if (criacoes.length || r.aulasApagar) { %>
           <div class="alert alert-warning previa-avisos">
-            <i class="fa-solid fa-circle-info"></i>
+            <i class="ico ico-circle-info"></i>
             <div>
               <strong>Também vai acontecer:</strong>
               <ul>
@@ -224,7 +224,7 @@
             <a href="/importar" class="btn btn-outline">Cancelar</a>
             <button type="submit" class="btn btn-primary" <%= r.validas ? '' : 'disabled' %>
                     <% if (r.aulasApagar) { %>onclick="return confirm('Vão ser substituídas <%= r.aulasApagar %> aulas atuais. Continuar?')"<% } %>>
-              <i class="fa-solid fa-file-import"></i> Importar <%= r.validas %> linha(s)
+              <i class="ico ico-file-import"></i> Importar <%= r.validas %> linha(s)
             </button>
           </div>
         </form>

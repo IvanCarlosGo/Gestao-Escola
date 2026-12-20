@@ -8,15 +8,15 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageIcon: 'fa-people-group', pageSubtitle: 'As turmas e as disciplinas da escola. Os professores e as aulas de cada uma vêm do horário.' }) %>
+      <%- include('../partials/topbar', { pageIcon: 'ico-people-group', pageSubtitle: 'As turmas e as disciplinas da escola. Os professores e as aulas de cada uma vêm do horário.' }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="panel-grid turmas-disciplinas">
@@ -24,12 +24,12 @@
           <!-- TURMAS -->
           <section class="card">
             <div class="card-header">
-              <h3><i class="fa-solid fa-people-group"></i> Turmas <span class="badge badge-neutral"><%= turmas.length %></span></h3>
-              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Nova turma</a><% } %>
+              <h3><i class="ico ico-people-group"></i> Turmas <span class="badge badge-neutral"><%= turmas.length %></span></h3>
+              <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary btn-sm"><i class="ico ico-plus"></i> Nova turma</a><% } %>
             </div>
             <% if (turmas.length === 0) { %>
               <div class="empty-state">
-                <i class="fa-solid fa-people-group"></i>
+                <i class="ico ico-people-group"></i>
                 <p>Ainda não existem turmas. Crie-as aqui ou importe o horário.</p>
               </div>
             <% } else { %>
@@ -45,9 +45,9 @@
                         <td>
                           <% if (ehAdmin) { %>
                           <div class="actions-cell">
-                            <a href="/turmas/<%= t.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <a href="/turmas/<%= t.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="ico ico-pen"></i></a>
                             <form action="/turmas/<%= t.id %>?_method=DELETE" method="POST" data-confirm="Eliminar a turma <%= t.nome %>? As aulas dela também são apagadas.">
-                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="ico ico-trash"></i></button>
                             </form>
                           </div>
                           <% } %>
@@ -63,12 +63,12 @@
           <!-- DISCIPLINAS -->
           <section class="card" id="disciplinas">
             <div class="card-header">
-              <h3><i class="fa-solid fa-book-open"></i> Disciplinas <span class="badge badge-neutral"><%= disciplinas.length %></span></h3>
-              <% if (ehAdmin) { %><a href="/disciplinas/novo" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Nova disciplina</a><% } %>
+              <h3><i class="ico ico-book-open"></i> Disciplinas <span class="badge badge-neutral"><%= disciplinas.length %></span></h3>
+              <% if (ehAdmin) { %><a href="/disciplinas/novo" class="btn btn-primary btn-sm"><i class="ico ico-plus"></i> Nova disciplina</a><% } %>
             </div>
             <% if (disciplinas.length === 0) { %>
               <div class="empty-state">
-                <i class="fa-solid fa-book-open"></i>
+                <i class="ico ico-book-open"></i>
                 <p>Ainda não existem disciplinas. Crie-as aqui ou importe o horário.</p>
               </div>
             <% } else { %>
@@ -84,9 +84,9 @@
                         <td>
                           <% if (ehAdmin) { %>
                           <div class="actions-cell">
-                            <a href="/disciplinas/<%= d.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                            <a href="/disciplinas/<%= d.id %>/editar" class="btn btn-outline btn-sm" title="Editar"><i class="ico ico-pen"></i></a>
                             <form action="/disciplinas/<%= d.id %>?_method=DELETE" method="POST" data-confirm="Eliminar a disciplina <%= d.nome %>? As aulas dela também são apagadas.">
-                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                              <button type="submit" class="btn btn-danger-ghost btn-sm" title="Eliminar"><i class="ico ico-trash"></i></button>
                             </form>
                           </div>
                           <% } %>

@@ -298,13 +298,15 @@ router.post('/faltas', async (req, res, next) => {
     if (repetida) return erro(res, 409, 'Esta falta já está registada.', { falta_id: repetida.id });
 
     const [resultado] = await pool.query(
-      `INSERT INTO faltas (escola_id, professor_id, horario_id, data_falta, hora_inicio, hora_fim, tipo, motivo, justificada, observacoes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO faltas (escola_id, professor_id, horario_id, data_falta, hora_inicio, hora_fim, tipo, motivo, justificada, observacoes,
+         registado_por, registado_por_nome)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.escolaId, professorId, horarioId, data, horaInicio, horaFim, tipo,
         body.motivo ? String(body.motivo).trim() : null,
         body.justificada ? 1 : 0,
-        body.observacoes ? String(body.observacoes).slice(0, 2000) : null
+        body.observacoes ? String(body.observacoes).slice(0, 2000) : null,
+        req.utilizador.id, req.utilizador.nome
       ]
     );
 

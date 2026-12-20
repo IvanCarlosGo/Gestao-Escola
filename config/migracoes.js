@@ -140,6 +140,15 @@ async function aplicarMigracoes() {
     console.log('[migração] faltas: colunas do anexo adicionadas');
   }
 
+  // Quem registou a falta (site ou app). O nome fica guardado para continuar visível se a conta for apagada.
+  // Só aparece no site (lista e edição de faltas), nunca nos relatórios exportados.
+  if (!(await colunaExiste('faltas', 'registado_por'))) {
+    await pool.query(
+      'ALTER TABLE faltas ADD COLUMN registado_por INT NULL AFTER anexo_nome, ADD COLUMN registado_por_nome VARCHAR(100) NULL AFTER registado_por'
+    );
+    console.log('[migração] faltas: colunas de quem registou adicionadas');
+  }
+
   // Fotografia do professor (ficheiro em uploads/professores)
   if (!(await colunaExiste('professores', 'foto'))) {
     await pool.query('ALTER TABLE professores ADD COLUMN foto VARCHAR(64) NULL AFTER telefone');

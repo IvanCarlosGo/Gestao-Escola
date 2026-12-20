@@ -11,31 +11,31 @@
       <%- include('../partials/topbar', {
         pageSubtitle: 'Lista de todos os professores da escola.',
         pageAction: ehAdmin
-          ? '<a href="/importar" class="btn btn-outline"><i class="fa-solid fa-file-import"></i> Importar de Excel</a>'
-            + '<a href="/professores/novo" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Novo Professor</a>'
+          ? '<a href="/importar" class="btn btn-outline"><i class="ico ico-file-import"></i> Importar de Excel</a>'
+            + '<a href="/professores/novo" class="btn btn-primary"><i class="ico ico-user-plus"></i> Novo Professor</a>'
           : ''
       }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="stat-mini-grid">
           <div class="stat-card">
-            <div class="stat-icon indigo"><i class="fa-solid fa-user-group"></i></div>
+            <div class="stat-icon indigo"><i class="ico ico-user-group"></i></div>
             <div><div class="stat-value"><%= totais.total %></div><div class="stat-label">Total de professores</div></div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon green"><i class="fa-solid fa-user-check"></i></div>
+            <div class="stat-icon green"><i class="ico ico-user-check"></i></div>
             <div><div class="stat-value"><%= totais.ativos %></div><div class="stat-label">Ativos</div></div>
           </div>
           <div class="stat-card">
-            <div class="stat-icon amber"><i class="fa-solid fa-user-slash"></i></div>
+            <div class="stat-icon amber"><i class="ico ico-user-slash"></i></div>
             <div><div class="stat-value"><%= totais.inativos %></div><div class="stat-label">Inativos</div></div>
           </div>
         </div>
@@ -43,16 +43,16 @@
         <% if (termo) { %>
           <div class="filter-chip">
             <%= paginacao.total %> <%= paginacao.total === 1 ? 'resultado' : 'resultados' %> para "<strong><%= termo %></strong>"
-            <a href="/professores" title="Limpar pesquisa"><i class="fa-solid fa-xmark"></i></a>
+            <a href="/professores" title="Limpar pesquisa"><i class="ico ico-xmark"></i></a>
           </div>
         <% } %>
 
         <div class="table-wrap has-menus">
           <% if (professores.length === 0) { %>
             <div class="empty-state">
-              <i class="fa-solid fa-user-group"></i>
+              <i class="ico ico-user-group"></i>
               <p>Nenhum professor encontrado.</p>
-              <% if (ehAdmin) { %><a href="/professores/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Adicionar Professor</a><% } %>
+              <% if (ehAdmin) { %><a href="/professores/novo" class="btn btn-primary"><i class="ico ico-plus"></i> Adicionar Professor</a><% } %>
             </div>
           <% } else { %>
             <table>
@@ -60,8 +60,8 @@
                 <tr>
                   <th>Nome</th>
                   <th>Disciplina(s)</th>
-                  <th>Faltas (Mês) <i class="fa-solid fa-arrow-down sort-icon"></i></th>
-                  <th>Assiduidade <i class="fa-solid fa-arrow-down sort-icon"></i></th>
+                  <th>Faltas (Mês) <i class="ico ico-arrow-down sort-icon"></i></th>
+                  <th>Assiduidade <i class="ico ico-arrow-down sort-icon"></i></th>
                   <th class="th-actions">Ações</th>
                 </tr>
               </thead>
@@ -80,14 +80,14 @@
                     <td><%= p.assiduidade %>%</td>
                     <td class="th-actions">
                       <details class="row-menu">
-                        <summary class="kebab-btn" aria-label="Ações"><i class="fa-solid fa-ellipsis-vertical"></i></summary>
+                        <summary class="kebab-btn" aria-label="Ações"><i class="ico ico-ellipsis-vertical"></i></summary>
                         <div class="row-menu-list">
-                          <a href="/professores/<%= p.id %>"><i class="fa-regular fa-eye"></i> Ver detalhe</a>
-                          <a href="/professores/<%= p.id %>?tab=horario"><i class="fa-regular fa-calendar"></i> Horário</a>
+                          <a href="/professores/<%= p.id %>"><i class="ico ico-eye"></i> Ver detalhe</a>
+                          <a href="/professores/<%= p.id %>?tab=horario"><i class="ico ico-calendar"></i> Horário</a>
                           <% if (ehAdmin) { %>
-                          <a href="/professores/<%= p.id %>/editar"><i class="fa-solid fa-pen"></i> Editar</a>
+                          <a href="/professores/<%= p.id %>/editar"><i class="ico ico-pen"></i> Editar</a>
                           <form action="/professores/<%= p.id %>?_method=DELETE" method="POST" data-confirm="Eliminar este professor e todas as suas faltas?">
-                            <button type="submit" class="danger"><i class="fa-regular fa-trash-can"></i> Eliminar</button>
+                            <button type="submit" class="danger"><i class="ico ico-trash-can"></i> Eliminar</button>
                           </form>
                           <% } %>
                         </div>
@@ -104,11 +104,11 @@
             <div class="pagination">
               <div class="pagination-info">Mostrando <%= paginacao.de %>–<%= paginacao.ate %> de <%= paginacao.total %></div>
               <div class="pagination-controls">
-                <a href="<%= linkPagina(paginacao.pagina - 1) %>" class="page-btn <%= paginacao.pagina === 1 ? 'disabled' : '' %>" aria-label="Anterior"><i class="fa-solid fa-chevron-left"></i></a>
+                <a href="<%= linkPagina(paginacao.pagina - 1) %>" class="page-btn <%= paginacao.pagina === 1 ? 'disabled' : '' %>" aria-label="Anterior"><i class="ico ico-chevron-left"></i></a>
                 <% for (let n = 1; n <= paginacao.totalPaginas; n++) { %>
                   <a href="<%= linkPagina(n) %>" class="page-btn <%= n === paginacao.pagina ? 'active' : '' %>"><%= n %></a>
                 <% } %>
-                <a href="<%= linkPagina(paginacao.pagina + 1) %>" class="page-btn <%= paginacao.pagina === paginacao.totalPaginas ? 'disabled' : '' %>" aria-label="Seguinte"><i class="fa-solid fa-chevron-right"></i></a>
+                <a href="<%= linkPagina(paginacao.pagina + 1) %>" class="page-btn <%= paginacao.pagina === paginacao.totalPaginas ? 'disabled' : '' %>" aria-label="Seguinte"><i class="ico ico-chevron-right"></i></a>
               </div>
             </div>
           <% } %>

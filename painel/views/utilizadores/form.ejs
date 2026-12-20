@@ -18,14 +18,14 @@
         <label>Perfil <span class="req">*</span></label>
         <div class="perfil-escolha">
           <% [
-            ['admin', 'fa-user-tie', 'Gere professores, turmas, horários, faltas e as contas da escola.'],
-            ['secretaria', 'fa-user', 'Consulta tudo, edita e justifica faltas, gera relatórios.'],
-            ['continuo', 'fa-mobile-screen', 'Só a aplicação móvel: regista faltas de quem tem aula agora.']
+            ['admin', 'ico-user-tie', 'Gere professores, turmas, horários, faltas e as contas da escola.'],
+            ['secretaria', 'ico-user', 'Consulta tudo, edita e justifica faltas, gera relatórios.'],
+            ['continuo', 'ico-mobile-screen', 'Só a aplicação móvel: regista faltas de quem tem aula agora.']
           ].forEach(([valor, icone, descricao]) => { %>
             <label class="perfil-opcao">
               <input type="radio" name="perfil" value="<%= valor %>" <%= conta.perfil === valor ? 'checked' : '' %> required>
               <span class="perfil-cartao">
-                <i class="fa-solid <%= icone %>"></i>
+                <i class="ico <%= icone %>"></i>
                 <strong><%= perfis[valor] %></strong>
                 <small><%= descricao %></small>
               </span>
@@ -62,7 +62,7 @@
 
     <div class="form-actions">
       <a href="<%= conta.voltar === 'escola' && conta.escola_id ? '/escolas/' + conta.escola_id : '/utilizadores' %>" class="btn btn-outline">Cancelar</a>
-      <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
+      <button type="submit" class="btn btn-primary"><i class="ico ico-floppy-disk"></i> Guardar</button>
     </div>
   </form>
 </div>

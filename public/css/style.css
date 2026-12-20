@@ -193,6 +193,11 @@ h1, h2, h3, h4 { font-family: var(--font-heading); margin: 0; font-weight: 600; 
 }
 
 .nav-item.active .nav-icon { color: #fff; }
+/* Ícones (public/css/icones.css): o acento — o "ponto" do símbolo — ganha o Amarelo Sol da marca */
+.nav-icon { font-size: 19px; }
+.nav-item.active .nav-icon,
+.empty-state .ico,
+.not-found .ico { --ico-acento: var(--marca-sol); }
 
 .sidebar-footer {
   margin-top: auto;
@@ -424,12 +429,7 @@ h1, h2, h3, h4 { font-family: var(--font-heading); margin: 0; font-weight: 600; 
 .kpi-icon.blue { background: var(--color-primary-light); color: var(--color-primary); }
 .kpi-icon.red { background: #fde4e4; color: var(--color-danger); }
 .kpi-icon.green { background: #dcf7e8; color: #16a34a; }
-.kpi-icon.green i {
-  width: 30px; height: 30px; border-radius: 50%;
-  border: 2.5px solid currentColor;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 13px;
-}
+.kpi-icon .ico { font-size: 24px; }
 
 .kpi-label { font-size: 13px; color: #374151; font-weight: 500; margin-top: 4px; }
 .kpi-value { font-size: 24px; font-weight: 700; margin: 8px 0 10px; color: #111827; }
@@ -2253,3 +2253,6 @@ a.user-avatar:hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .menu-exportar-lista a:hover { background: var(--color-primary-light); }
 .filtros-periodo { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .menu-exportar-nota { font-size: 11.5px; color: #6b7280; padding: 6px 12px 4px; }
+
+/* Quem registou a falta (só no site; não sai nos relatórios) */
+.falta-autor { font-size: 12.5px; color: var(--color-text-muted); margin: 0 0 14px; display: flex; align-items: center; gap: 6px; }

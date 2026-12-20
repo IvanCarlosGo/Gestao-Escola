@@ -13,10 +13,10 @@
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="import-grid">
@@ -34,7 +34,7 @@
             <ol class="import-passos">
               <li>
                 <strong>Descarregue o modelo</strong> — já traz as disciplinas e turmas da escola.
-                <a href="/importar/modelo/professores" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-excel"></i> Modelo de professores</a>
+                <a href="/importar/modelo/professores" class="btn btn-outline btn-sm"><i class="ico ico-file-excel"></i> Modelo de professores</a>
               </li>
               <li><strong>Preencha</strong> uma linha por professor (ou copie para lá a lista que já tem).</li>
               <li><strong>Carregue o ficheiro</strong> e confirme na pré-visualização.</li>
@@ -43,17 +43,17 @@
             <form method="POST" action="/importar/professores/previa" enctype="multipart/form-data" class="import-form">
               <label class="ficheiro-campo">
                 <input type="file" name="ficheiro" accept=".xlsx,.csv" required>
-                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx) ou CSV</span>
+                <span class="ficheiro-ajuda"><i class="ico ico-cloud-arrow-up"></i> Escolher ficheiro Excel (.xlsx) ou CSV</span>
               </label>
               <label class="checkbox-row">
                 <input type="checkbox" name="criar_em_falta" value="1" checked>
                 <span>Criar as disciplinas e turmas que ainda não existem</span>
               </label>
-              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Ver pré-visualização</button>
+              <button type="submit" class="btn btn-primary"><i class="ico ico-magnifying-glass"></i> Ver pré-visualização</button>
             </form>
 
             <details class="colar-lista">
-              <summary><i class="fa-regular fa-paste"></i> Ou cole uma lista de professores</summary>
+              <summary><i class="ico ico-paste"></i> Ou cole uma lista de professores</summary>
               <form method="POST" action="/importar/professores/previa" enctype="multipart/form-data" class="import-form">
                 <textarea name="texto" rows="7" required placeholder="Uma linha por professor:
 Nome; Disciplinas; Turmas; Email; Telefone
@@ -66,7 +66,7 @@ Maria Costa"></textarea>
                   <input type="checkbox" name="criar_em_falta" value="1" checked>
                   <span>Criar as disciplinas e turmas que ainda não existem</span>
                 </label>
-                <button type="submit" class="btn btn-outline"><i class="fa-solid fa-magnifying-glass"></i> Ver pré-visualização</button>
+                <button type="submit" class="btn btn-outline"><i class="ico ico-magnifying-glass"></i> Ver pré-visualização</button>
               </form>
             </details>
           </section>
@@ -84,14 +84,14 @@ Maria Costa"></textarea>
             <ol class="import-passos">
               <li>
                 <strong>Descarregue o modelo</strong> — um bloco por professor, já com os tempos da escola.
-                <a href="/importar/modelo/horarios" class="btn btn-outline btn-sm"><i class="fa-solid fa-file-excel"></i> Modelo de horários</a>
+                <a href="/importar/modelo/horarios" class="btn btn-outline btn-sm"><i class="ico ico-file-excel"></i> Modelo de horários</a>
               </li>
               <li><strong>Preencha</strong> o nome do professor e, em cada aula, <em>turma - disciplina - sala</em> (ex.: 10º ASBD1 - ICS - S19).</li>
               <li><strong>Carregue o Excel, ou o PDF</strong> exportado dele, e confirme na pré-visualização. Pode escolher <strong>vários ficheiros de uma vez</strong> (ex.: um PDF por professor; até 30).</li>
             </ol>
 
             <div class="info-box import-grelha-info">
-              <i class="fa-solid fa-table-cells"></i>
+              <i class="ico ico-table-cells"></i>
               <span>
                 Aulas iguais em tempos seguidos contam como uma aula de 2 ou mais tempos. <em>Coord</em>, <em>DT</em>, <em>Manutenção PC</em> e outras notas
                 aparecem na pré-visualização, mas não são importadas como aulas. O PDF tem de ter texto (fotografias e digitalizações não servem).
@@ -101,7 +101,7 @@ Maria Costa"></textarea>
             <form method="POST" action="/importar/horarios/previa" enctype="multipart/form-data" class="import-form">
               <label class="ficheiro-campo">
                 <input type="file" name="ficheiro" accept=".xlsx,.csv,.pdf" multiple required>
-                <span class="ficheiro-ajuda"><i class="fa-solid fa-cloud-arrow-up"></i> Escolher ficheiro(s) Excel (.xlsx), CSV ou PDF</span>
+                <span class="ficheiro-ajuda"><i class="ico ico-cloud-arrow-up"></i> Escolher ficheiro(s) Excel (.xlsx), CSV ou PDF</span>
               </label>
               <div class="form-group import-professor">
                 <label for="importProfessor">Professor do horário <small class="hint">(normalmente não é preciso: o nome vem do campo "Professor" de cada horário)</small></label>
@@ -122,11 +122,11 @@ Maria Costa"></textarea>
                 <input type="checkbox" name="substituir" value="1">
                 <span>Substituir o horário atual das turmas que vêm no ficheiro <small class="hint">(para refazer o horário de uma turma do zero)</small></span>
               </label>
-              <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Ver pré-visualização</button>
+              <button type="submit" class="btn btn-primary"><i class="ico ico-magnifying-glass"></i> Ver pré-visualização</button>
             </form>
 
             <div class="info-box">
-              <i class="fa-solid fa-lightbulb"></i>
+              <i class="ico ico-lightbulb"></i>
               <span>O horário já cria os <strong>professores</strong> que faltam (pelo nome). Para guardar também o email e o telefone, importe-os em <strong>Professores</strong>. Nada é gravado sem passar pela pré-visualização.</span>
             </div>
           </section>

@@ -17,16 +17,16 @@
 
       <nav class="sidebar-nav">
         <a href="/" class="nav-item <%= activePage === 'visao-geral' ? 'active' : '' %>">
-          <span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span><span>Visão geral</span>
+          <span class="nav-icon"><i class="ico ico-chart-pie"></i></span><span>Visão geral</span>
         </a>
         <a href="/escolas" class="nav-item <%= activePage === 'escolas' ? 'active' : '' %>">
-          <span class="nav-icon"><i class="fa-solid fa-school"></i></span><span>Escolas</span>
+          <span class="nav-icon"><i class="ico ico-school"></i></span><span>Escolas</span>
         </a>
         <a href="/utilizadores" class="nav-item <%= activePage === 'utilizadores' ? 'active' : '' %>">
-          <span class="nav-icon"><i class="fa-solid fa-users"></i></span><span>Utilizadores</span>
+          <span class="nav-icon"><i class="ico ico-users"></i></span><span>Utilizadores</span>
         </a>
         <a href="/admins" class="nav-item <%= activePage === 'admins' ? 'active' : '' %>">
-          <span class="nav-icon"><i class="fa-solid fa-user-shield"></i></span><span>Administradores</span>
+          <span class="nav-icon"><i class="ico ico-user-shield"></i></span><span>Administradores</span>
         </a>
       </nav>
 
@@ -39,7 +39,7 @@
           </span>
           <form method="POST" action="/logout">
             <button type="submit" class="user-logout" title="Terminar sessão" aria-label="Terminar sessão">
-              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+              <i class="ico ico-arrow-right-from-bracket"></i>
             </button>
           </form>
         </div>
@@ -49,8 +49,8 @@
 
     <div class="main-content">
       <header class="topbar">
-        <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu"><i class="fa-solid fa-bars"></i></button>
-        <span class="painel-tag"><i class="fa-solid fa-shield-halved"></i> Plataforma · acesso total</span>
+        <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu"><i class="ico ico-bars"></i></button>
+        <span class="painel-tag"><i class="ico ico-shield-halved"></i> Plataforma · acesso total</span>
         <div class="topbar-actions">
           <div class="topbar-date"><span id="dataAtual"></span></div>
         </div>
@@ -68,8 +68,8 @@
 
       <main class="content-body">
         <% if (typeof success !== 'undefined' && success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (typeof error !== 'undefined' && error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>

@@ -5,7 +5,7 @@
       <% if (escolaAtual && escolaAtual.logo) { %>
         <img src="<%= escolaAtual.logo %>" alt="Logótipo <%= escolaAtual.sigla || escolaAtual.nome %>">
       <% } else { %>
-        <i class="fa-solid fa-graduation-cap brand-fallback"></i>
+        <i class="ico ico-graduation-cap brand-fallback"></i>
       <% } %>
     </div>
     <%# Sigla em destaque e, por baixo, o nome completo da escola %>
@@ -17,38 +17,38 @@
 
   <nav class="sidebar-nav">
     <a href="/" class="nav-item <%= activePage === 'dashboard' ? 'active' : '' %>">
-      <span class="nav-icon"><i class="fa-solid fa-house"></i></span>
+      <span class="nav-icon"><i class="ico ico-house"></i></span>
       <span>Dashboard</span>
     </a>
     <a href="/professores" class="nav-item <%= activePage === 'professores' ? 'active' : '' %>">
-      <span class="nav-icon"><i class="fa-solid fa-user-group"></i></span>
+      <span class="nav-icon"><i class="ico ico-user-group"></i></span>
       <span>Professores</span>
     </a>
     <a href="/faltas" class="nav-item <%= activePage === 'historico' ? 'active' : '' %>">
-      <span class="nav-icon"><i class="fa-regular fa-clock"></i></span>
+      <span class="nav-icon"><i class="ico ico-clock"></i></span>
       <span>Faltas</span>
     </a>
     <a href="/horarios" class="nav-item <%= activePage === 'horarios' ? 'active' : '' %>">
-      <span class="nav-icon"><i class="fa-regular fa-calendar"></i></span>
+      <span class="nav-icon"><i class="ico ico-calendar"></i></span>
       <span>Horários</span>
     </a>
     <% if (typeof ehAdmin !== 'undefined' && ehAdmin) { %>
       <%# Turmas e disciplinas só se alteram pelo Administrador: a Secretaria não as vê no menu %>
       <a href="/turmas" class="nav-item <%= activePage === 'turmas' ? 'active' : '' %>">
-        <span class="nav-icon"><i class="fa-solid fa-people-group"></i></span>
+        <span class="nav-icon"><i class="ico ico-people-group"></i></span>
         <span>Turmas e disciplinas</span>
       </a>
       <a href="/importar" class="nav-item <%= activePage === 'importar' ? 'active' : '' %>">
-        <span class="nav-icon"><i class="fa-solid fa-file-import"></i></span>
+        <span class="nav-icon"><i class="ico ico-file-import"></i></span>
         <span>Importar</span>
       </a>
       <a href="/utilizadores" class="nav-item <%= activePage === 'utilizadores' ? 'active' : '' %>">
-        <span class="nav-icon"><i class="fa-solid fa-user-shield"></i></span>
+        <span class="nav-icon"><i class="ico ico-user-shield"></i></span>
         <span>Utilizadores</span>
       </a>
     <% } %>
     <a href="/configuracoes" class="nav-item <%= activePage === 'configuracoes' ? 'active' : '' %>">
-      <span class="nav-icon"><i class="fa-solid fa-gear"></i></span>
+      <span class="nav-icon"><i class="ico ico-gear"></i></span>
       <span>Definições</span>
     </a>
   </nav>
@@ -63,7 +63,7 @@
         </span>
         <form method="POST" action="/logout">
           <button type="submit" class="user-logout" title="Terminar sessão" aria-label="Terminar sessão">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            <i class="ico ico-arrow-right-from-bracket"></i>
           </button>
         </form>
       </div>

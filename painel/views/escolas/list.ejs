@@ -1,14 +1,14 @@
 <%- include('../partials/inicio', {
   pageSubtitle: 'Escolas que usam a plataforma.',
-  pageAction: '<a href="/escolas/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nova escola</a>'
+  pageAction: '<a href="/escolas/novo" class="btn btn-primary"><i class="ico ico-plus"></i> Nova escola</a>'
 }) %>
 
 <div class="table-wrap">
   <% if (escolas.length === 0) { %>
     <div class="empty-state">
-      <i class="fa-solid fa-school"></i>
+      <i class="ico ico-school"></i>
       <p>Ainda não há escolas.</p>
-      <a href="/escolas/novo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nova escola</a>
+      <a href="/escolas/novo" class="btn btn-primary"><i class="ico ico-plus"></i> Nova escola</a>
     </div>
   <% } else { %>
     <table>
@@ -37,8 +37,8 @@
             <td><% if (e.ativo) { %><span class="badge badge-success">Ativa</span><% } else { %><span class="badge badge-danger">Suspensa</span><% } %></td>
             <td class="th-actions">
               <div class="actions-cell" style="justify-content: center;">
-                <a href="/escolas/<%= e.id %>" class="btn btn-outline btn-sm btn-icon" title="Ver"><i class="fa-regular fa-eye"></i></a>
-                <a href="/escolas/<%= e.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                <a href="/escolas/<%= e.id %>" class="btn btn-outline btn-sm btn-icon" title="Ver"><i class="ico ico-eye"></i></a>
+                <a href="/escolas/<%= e.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="ico ico-pen"></i></a>
               </div>
             </td>
           </tr>

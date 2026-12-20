@@ -10,16 +10,16 @@
     <div class="main-content">
       <%- include('../partials/topbar', {
         pageSubtitle: 'Quem pode entrar na aplicação e com que perfil.',
-        pageAction: '<a href="/utilizadores/novo" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Novo Utilizador</a>'
+        pageAction: '<a href="/utilizadores/novo" class="btn btn-primary"><i class="ico ico-user-plus"></i> Novo Utilizador</a>'
       }) %>
 
       <main class="content-body">
 
         <% if (success) { %>
-          <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <%= success %></div>
+          <div class="alert alert-success"><i class="ico ico-circle-check"></i> <%= success %></div>
         <% } %>
         <% if (error) { %>
-          <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <%= error %></div>
+          <div class="alert alert-danger"><i class="ico ico-circle-exclamation"></i> <%= error %></div>
         <% } %>
 
         <div class="table-wrap">
@@ -50,10 +50,10 @@
                   </td>
                   <td class="th-actions">
                     <div class="actions-cell" style="justify-content: center;">
-                      <a href="/utilizadores/<%= c.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                      <a href="/utilizadores/<%= c.id %>/editar" class="btn btn-outline btn-sm btn-icon" title="Editar"><i class="ico ico-pen"></i></a>
                       <% if (c.id !== utilizador.id) { %>
                         <form action="/utilizadores/<%= c.id %>?_method=DELETE" method="POST" data-confirm="Eliminar o utilizador <%= c.nome %>?">
-                          <button type="submit" class="btn btn-danger-ghost btn-sm btn-icon" title="Eliminar"><i class="fa-regular fa-trash-can"></i></button>
+                          <button type="submit" class="btn btn-danger-ghost btn-sm btn-icon" title="Eliminar"><i class="ico ico-trash-can"></i></button>
                         </form>
                       <% } %>
                     </div>
