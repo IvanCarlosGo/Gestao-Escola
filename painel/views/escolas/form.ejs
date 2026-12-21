@@ -1,4 +1,4 @@
-<%- include('../partials/inicio', { pageSubtitle: escola.id ? 'Dados e logótipo da escola.' : 'Registe a escola e, se quiser, o seu primeiro administrador.' }) %>
+<%- include('../partials/inicio', { pageSubtitle: escola.id ? 'Dados e logótipo da escola.' : 'Nova escola.' }) %>
 
 <div class="form-card">
   <form method="POST" action="<%= escola.id ? '/escolas/' + escola.id + '?_method=PUT' : '/escolas' %>" id="escolaForm">
@@ -21,7 +21,7 @@
 
       <% const corAtual = String(escola.cor || corPadrao).toUpperCase(); %>
       <div class="form-group full">
-        <label>Cor da escola <span class="hint">(cor principal do site da escola: menu, botões e destaques)</span></label>
+        <label>Cor da escola</label>
         <input type="hidden" name="cor" id="corEscola" value="<%= corAtual %>">
         <div class="cor-escolha">
           <div class="cor-opcoes" role="radiogroup" aria-label="Cor da escola">
@@ -74,7 +74,7 @@
       <div class="form-section">
         <label class="checkbox-row">
           <input type="checkbox" name="criar_admin" value="1" id="criarAdmin" <%= adminInicial.criar !== false ? 'checked' : '' %>>
-          <span><strong>Criar já o administrador da escola</strong> — quem vai gerir professores, turmas e horários desta escola</span>
+          <span><strong>Criar já o administrador da escola</strong></span>
         </label>
         <div class="form-grid" id="adminCampos">
           <div class="form-group">

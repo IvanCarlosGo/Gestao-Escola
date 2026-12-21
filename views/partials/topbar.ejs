@@ -37,7 +37,7 @@
   <%# Entrou pelo painel da plataforma ("Gerir escola"): tudo o que fizer é feito como administrador desta escola %>
   <div class="aviso-plataforma">
     <i class="ico ico-shield-halved"></i>
-    <span>Modo plataforma: <strong><%= utilizador.nome %></strong> está a gerir <strong><%= escola.sigla || escola.nome %></strong> com as permissões de administrador da escola.</span>
+    <span>Modo plataforma · <strong><%= escola.sigla || escola.nome %></strong></span>
     <form method="POST" action="/logout"><button type="submit"><i class="ico ico-arrow-left"></i> Voltar ao painel</button></form>
   </div>
 <% } %>
@@ -45,7 +45,7 @@
 <% if (typeof anoLetivo !== 'undefined' && !anoLetivo.em_vigor) { %>
   <div class="aviso-ano">
     <i class="ico ico-circle-info"></i>
-    <span>Está a consultar o ano letivo <strong><%= anoLetivo.nome %></strong>. O ano em vigor é <%= anoEmVigor.nome %>: é esse que a aplicação móvel usa.</span>
+    <span>A consultar <strong><%= anoLetivo.nome %></strong> (não está em vigor).</span>
     <a href="/ano-letivo?id=<%= anoEmVigor.id %>&voltar=<%= encodeURIComponent(currentPath) %>">Voltar a <%= anoEmVigor.nome %></a>
   </div>
 <% } %>

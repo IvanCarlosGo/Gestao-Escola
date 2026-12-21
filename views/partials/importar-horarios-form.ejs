@@ -2,20 +2,12 @@
     camposFixos (campos escondidos, ex: { ano_letivo_id: 2 }), qsModelo (query do link do modelo, opcional) %>
   <ol class="import-passos">
     <li>
-      <strong>Descarregue o modelo</strong> — um bloco por professor, já com os tempos da escola.
+      <strong>Descarregue o modelo</strong>
       <a href="<%= baseImportar %>/modelo/horarios<%= qsModelo || '' %>" class="btn btn-outline btn-sm"><i class="ico ico-file-excel"></i> Modelo de horários</a>
     </li>
-    <li><strong>Preencha</strong> o nome do professor e, em cada aula, <em>turma - disciplina - sala</em> (ex.: 10º ASBD1 - ICS - S19).</li>
-    <li><strong>Carregue o Excel, ou o PDF</strong> exportado dele, e confirme na pré-visualização. Pode escolher <strong>vários ficheiros de uma vez</strong> (ex.: um PDF por professor; até 30).</li>
+    <li><strong>Preencha</strong> cada aula: <em>turma - disciplina - sala</em></li>
+    <li><strong>Carregue</strong> o Excel ou PDF (até 30 ficheiros)</li>
   </ol>
-
-  <div class="info-box import-grelha-info">
-    <i class="ico ico-table-cells"></i>
-    <span>
-      Aulas iguais em tempos seguidos contam como uma aula de 2 ou mais tempos. <em>Coord</em>, <em>DT</em>, <em>Manutenção PC</em> e outras notas
-      aparecem na pré-visualização, mas não são importadas como aulas. O PDF tem de ter texto (fotografias e digitalizações não servem).
-    </span>
-  </div>
 
   <form method="POST" action="<%= baseImportar %>/horarios/previa" enctype="multipart/form-data" class="import-form">
     <% Object.entries(camposFixos).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
@@ -24,7 +16,7 @@
       <span class="ficheiro-ajuda"><i class="ico ico-cloud-arrow-up"></i> Escolher ficheiro(s) Excel (.xlsx), CSV ou PDF</span>
     </label>
     <div class="form-group import-professor">
-      <label for="importProfessor">Professor do horário <small class="hint">(normalmente não é preciso: o nome vem do campo "Professor" de cada horário)</small></label>
+      <label for="importProfessor">Professor</label>
       <select name="professor_id" id="importProfessor" data-pesquisa="Escreva o nome do professor…">
         <option value="">Detetar no ficheiro (campo "Professor")</option>
         <% professores.forEach((p) => { %><option value="<%= p.id %>"><%= p.nome %></option><% }) %>
@@ -36,16 +28,11 @@
     </label>
     <label class="checkbox-row">
       <input type="checkbox" name="criar_professores" value="1" checked>
-      <span>Criar os professores que ainda não existem <small class="hint">(com o nome do horário — confira os nomes na pré-visualização)</small></span>
+      <span>Criar os professores que ainda não existem</span>
     </label>
     <label class="checkbox-row">
       <input type="checkbox" name="substituir" value="1">
-      <span>Substituir o horário atual das turmas que vêm no ficheiro <small class="hint">(para refazer o horário de uma turma do zero)</small></span>
+      <span>Substituir o horário atual destas turmas</span>
     </label>
     <button type="submit" class="btn btn-primary"><i class="ico ico-magnifying-glass"></i> Ver pré-visualização</button>
   </form>
-
-  <div class="info-box">
-    <i class="ico ico-lightbulb"></i>
-    <span>O horário já cria os <strong>professores</strong> que faltam (pelo nome). Para guardar também o email e o telefone, importe-os em <strong>Professores</strong>. Nada é gravado sem passar pela pré-visualização.</span>
-  </div>

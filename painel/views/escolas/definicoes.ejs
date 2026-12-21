@@ -1,6 +1,6 @@
 <%- include('../partials/inicio', {
   pageEscola: escola,
-  pageSubtitle: 'Anos letivos e formatação de dados de ' + (escola.sigla || escola.nome) + '. Os tempos das aulas estão em Horário.',
+  pageSubtitle: escola.sigla || '',
   pageAction: '<a href="/escolas/' + escola.id + '/horario" class="btn btn-outline btn-sm"><i class="ico ico-calendar"></i> Horário</a> '
     + '<a href="/escolas/' + escola.id + '" class="btn btn-outline btn-sm"><i class="ico ico-arrow-left"></i> Voltar à escola</a>'
 }) %>
@@ -17,8 +17,7 @@
     <span class="badge badge-muted">Testes e validação</span>
   </div>
   <p class="tempos-intro">
-    Apaga os dados escolhidos desta escola para recomeçar os testes. <strong>Não pode ser desfeito.</strong>
-    As contas de utilizador, os dados da escola, os anos letivos e os tempos do horário não são apagados.
+    <strong>Não pode ser desfeito.</strong> Contas, anos letivos e tempos ficam.
   </p>
   <form method="POST" action="<%= base %>/formatar" id="formFormatar">
     <div class="formatar-opcoes">
@@ -57,7 +56,7 @@
     <h3>Anos letivos</h3>
     <% if (emVigor) { %><span class="badge badge-neutral">Em vigor: <%= emVigor.nome %></span><% } %>
   </div>
-  <p class="card-intro">Cada ano letivo tem as suas turmas e o seu horário. Professores, disciplinas e faltas são da escola e servem para todos os anos. O ano <strong>em vigor</strong> é o que a aplicação móvel, as aulas a decorrer e o site da escola usam; no site, a escola pode consultar os outros anos.</p>
+  <p class="card-intro">Cada ano tem as suas turmas e o seu horário. O ano <strong>em vigor</strong> é o usado pela escola e pela app.</p>
 
   <div class="table-scroll">
     <table>
@@ -128,11 +127,11 @@
       <div class="form-group full">
         <div class="checkbox-row">
           <input type="checkbox" id="copiarHorario" name="copiar_horario" value="1">
-          <label for="copiarHorario">Copiar também o horário (as aulas de cada turma), para o ajustar depois</label>
+          <label for="copiarHorario">Copiar também o horário</label>
         </div>
         <div class="checkbox-row">
           <input type="checkbox" id="emVigor" name="em_vigor" value="1">
-          <label for="emVigor">Pôr já em vigor (senão, fica a preparar e o ano atual continua em vigor)</label>
+          <label for="emVigor">Pôr já em vigor</label>
         </div>
       </div>
     </div>

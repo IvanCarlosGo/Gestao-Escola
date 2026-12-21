@@ -9,7 +9,7 @@
 
     <div class="main-content">
       <%- include('../partials/topbar', {
-        pageSubtitle: 'Escolha a turma e clique num bloco da grelha para adicionar ou alterar uma aula.',
+        pageSubtitle: 'Clique num bloco para adicionar ou alterar uma aula.',
         pageAction: ehAdmin ? '<a href="/importar" class="btn btn-outline"><i class="ico ico-file-import"></i> Importar horários</a>' : ''
       }) %>
 
@@ -26,7 +26,7 @@
           <div class="card">
             <div class="empty-state">
               <i class="ico ico-people-group"></i>
-              <p>Ainda não existem turmas. Crie uma turma para começar a montar o horário.</p>
+              <p>Crie uma turma para começar.</p>
               <% if (ehAdmin) { %><a href="/turmas/novo" class="btn btn-primary"><i class="ico ico-plus"></i> Nova Turma</a><% } %>
             </div>
           </div>
@@ -94,7 +94,7 @@
               <% if (professoresTurma.length === 0) { %>
                 <div class="info-box">
                   <i class="ico ico-circle-info"></i>
-                  <span>Esta turma ainda não tem aulas. Clique num bloco da grelha para adicionar a primeira — os professores aparecem aqui automaticamente.</span>
+                  <span>Sem aulas. Clique num bloco da grelha para adicionar.</span>
                 </div>
               <% } else { %>
                 <% professoresTurma.forEach(p => { %>
@@ -110,12 +110,6 @@
               <% } %>
             </div>
 
-            <div class="card">
-              <div class="card-header"><h3>Como funciona</h3></div>
-              <div class="legend-item"><span class="legend-dot green"></span><div><strong>Clique num bloco vazio</strong><span>Escolha a disciplina — o professor é preenchido automaticamente.</span></div></div>
-              <div class="legend-item"><span class="legend-dot amber"></span><div><strong>Aulas de 2 ou mais tempos</strong><span>Use "Termina às" para a aula ocupar tempos seguidos (ex.: 2 tempos = 1h40).</span></div></div>
-              <div class="legend-item"><span class="legend-dot red"></span><div><strong>Conflitos bloqueados</strong><span>Não é possível pôr o mesmo professor ou a mesma sala em duas turmas ao mesmo tempo. Para uma aula dada a várias turmas juntas, use "Juntar com outras turmas" na aula.</span></div></div>
-            </div>
           </div>
 
         <% } %>

@@ -9,7 +9,7 @@
 
     <div class="main-content">
       <%- include('partials/topbar', {
-        pageSubtitle: 'Resumo da assiduidade dos professores e das aulas a decorrer agora.',
+        pageSubtitle: 'Assiduidade e aulas a decorrer.',
         pageAction: '<a href="/faltas/nova" class="btn btn-primary"><i class="ico ico-plus"></i> Registar falta</a>'
       }) %>
 
@@ -33,7 +33,6 @@
             <div>
               <div class="kpi-label">Faltas no Mês Atual</div>
               <div class="kpi-value"><%= stats.totalFaltasMes %></div>
-              <% if (diasDeFalta(stats.totalFaltasMes)) { %><div class="kpi-sub">= <%= equivalenciaDias(stats.totalFaltasMes) %></div><% } %>
               <a href="/faltas" class="kpi-link">Ver registos <i class="ico ico-arrow-right"></i></a>
             </div>
           </div>

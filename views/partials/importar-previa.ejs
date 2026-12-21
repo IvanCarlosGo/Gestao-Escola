@@ -70,7 +70,6 @@
             </tbody>
           </table>
         </div>
-        <p class="cell-muted previa-grelha-nota">Aulas iguais seguidas (sem intervalo pelo meio) contam como uma aula de vários tempos. Coord, DT e outras notas não são aulas e não são importadas.</p>
         <% if (leitura.avisos.length) { %>
           <div class="alert alert-warning"><i class="ico ico-triangle-exclamation"></i><ul><% leitura.avisos.forEach(a => { %><li><%= a %></li><% }) %></ul></div>
         <% } %>
@@ -87,13 +86,13 @@
               <span><em>Escola:</em> <%= leitura.temposEscola.map(t => t.inicio + '–' + t.fim).join(', ') %></span>
             </div>
             <% if (locals.podeMudarTempos) { %>
-              Se o ficheiro está certo, use os tempos do ficheiro como horário da escola.
+              
               <form method="POST" action="<%= baseImportar %>/<%= tipo %>/previa" class="previa-substituir">
                 <%- camposReanalise({ aplicar_tempos: '1' }) %>
                 <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-clock-rotate-left"></i> Usar os tempos do ficheiro</button>
               </form>
             <% } else { %>
-              Se o ficheiro está certo, peça ao administrador da plataforma para ajustar os tempos das aulas da escola.
+              Os tempos da escola só se alteram no painel da plataforma.
             <% } %>
           </div>
         </div>
@@ -119,9 +118,8 @@
       <div class="alert alert-warning previa-avisos">
         <i class="ico ico-triangle-exclamation"></i>
         <div>
-          <strong><%= r.conflitosComAtual %> linha(s) chocam com aulas que já estão gravadas</strong> em <%= r.turmasComConflito.join(', ') %>
-          (por exemplo de uma importação anterior).
-          Se este ficheiro é o novo horário destas turmas, substitua o horário atual delas: as aulas antigas das turmas do ficheiro são apagadas e trocadas pelas do ficheiro.
+          <strong><%= r.conflitosComAtual %> linha(s) chocam com aulas que já estão gravadas</strong> em <%= r.turmasComConflito.join(', ') %>.
+          As aulas antigas destas turmas são trocadas pelas do ficheiro.
           <form method="POST" action="<%= baseImportar %>/<%= tipo %>/previa" class="previa-substituir">
             <%- camposReanalise({ substituir: '1' }) %>
             <button type="submit" class="btn btn-primary btn-sm"><i class="ico ico-arrows-rotate"></i> Substituir o horário destas turmas</button>
@@ -212,7 +210,7 @@
           <strong><%= r.validas %> linha(s) serão importadas.</strong>
           <% if (r.erro) { %><span class="cell-muted">As <%= r.erro %> linha(s) com erros ficam de fora — pode corrigi-las no ficheiro e importar outra vez.</span><% } %>
         <% } else { %>
-          <strong>Não há linhas para importar.</strong> <span class="cell-muted">Corrija os erros no ficheiro e carregue-o outra vez.</span>
+          <strong>Não há linhas para importar.</strong> <span class="cell-muted">Corrija o ficheiro e carregue-o outra vez.</span>
         <% } %>
       </div>
       <div class="previa-botoes">

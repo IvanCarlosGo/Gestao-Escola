@@ -1,6 +1,6 @@
 <%- include('../partials/inicio', {
   pageEscola: escola,
-  pageSubtitle: 'Tempos das aulas e importação de horários de ' + (escola.sigla || escola.nome) + '.',
+  pageSubtitle: escola.sigla || '',
   pageAction: '<a href="/escolas/' + escola.id + '" class="btn btn-outline btn-sm"><i class="ico ico-arrow-left"></i> Voltar à escola</a>'
 }) %>
 <% const base = '/escolas/' + escola.id + '/horario'; %>
@@ -28,8 +28,8 @@
     <noscript><button type="submit" class="btn btn-outline btn-sm">Mudar</button></noscript>
   </form>
   <p class="card-intro">
-    Cada ano letivo tem as suas turmas e o seu horário. Os anos criam-se e põem-se em vigor nas <a href="/escolas/<%= escola.id %>/definicoes#anos-letivos">Definições da escola</a>.
-    <% if (!anoLetivo.em_vigor) { %><br><strong>Atenção:</strong> <%= anoLetivo.nome %> não é o ano em vigor: a aplicação móvel só usa este horário quando ele for posto em vigor.<% } %>
+    <a href="/escolas/<%= escola.id %>/definicoes#anos-letivos">Gerir anos letivos</a>
+    <% if (!anoLetivo.em_vigor) { %><br><strong>Atenção:</strong> <%= anoLetivo.nome %> não está em vigor.<% } %>
   </p>
 </div>
 

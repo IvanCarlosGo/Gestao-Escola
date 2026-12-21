@@ -8,7 +8,7 @@
     <%- include('../partials/sidebar') %>
 
     <div class="main-content">
-      <%- include('../partials/topbar', { pageSubtitle: 'Carregue muitos professores e aulas de uma só vez, a partir de uma folha de Excel.' }) %>
+      <%- include('../partials/topbar', { pageSubtitle: 'Professores e horários a partir de Excel ou PDF.' }) %>
 
       <main class="content-body">
 
@@ -33,11 +33,11 @@
 
             <ol class="import-passos">
               <li>
-                <strong>Descarregue o modelo</strong> — já traz as disciplinas e turmas da escola.
+                <strong>Descarregue o modelo</strong>
                 <a href="/importar/modelo/professores" class="btn btn-outline btn-sm"><i class="ico ico-file-excel"></i> Modelo de professores</a>
               </li>
-              <li><strong>Preencha</strong> uma linha por professor (ou copie para lá a lista que já tem).</li>
-              <li><strong>Carregue o ficheiro</strong> e confirme na pré-visualização.</li>
+              <li><strong>Preencha</strong> uma linha por professor</li>
+              <li><strong>Carregue</strong> o ficheiro</li>
             </ol>
 
             <form method="POST" action="/importar/professores/previa" enctype="multipart/form-data" class="import-form">
@@ -61,7 +61,7 @@ Nome; Disciplinas; Turmas; Email; Telefone
 Ana Sofia Martins; Matemática; 10ºA, 11ºB
 João Pedro Silva; Português, Inglês; 10ºB; joao@escola.cv
 Maria Costa"></textarea>
-                <span class="hint">Só o nome é obrigatório. Separe as colunas com ";" (ou copie diretamente de uma folha de cálculo) e as listas com vírgulas.</span>
+                <span class="hint">Só o nome é obrigatório.</span>
                 <label class="checkbox-row">
                   <input type="checkbox" name="criar_em_falta" value="1" checked>
                   <span>Criar as disciplinas e turmas que ainda não existem</span>
@@ -77,7 +77,7 @@ Maria Costa"></textarea>
               <span class="import-num">2</span>
               <div>
                 <h3>Horários</h3>
-                <p>O horário de cada professor, no formato do horário impresso da escola: um bloco por professor, com as horas nas linhas e os dias nas colunas. Aceita o <strong>Excel</strong> ou o <strong>PDF</strong>, com um ou vários professores (também vários na mesma página).</p>
+                <p>Um bloco por professor, em Excel ou PDF.</p>
               </div>
             </div>
 

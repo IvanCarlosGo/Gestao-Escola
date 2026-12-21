@@ -87,7 +87,7 @@
   <div class="settings-section">
     <div>
       <h4>Eliminar escola</h4>
-      <p>Só é possível em escolas sem dados. Com professores, turmas ou contas, use <strong>Suspender</strong>.</p>
+      <p>Só sem dados. Caso contrário, use <strong>Suspender</strong>.</p>
     </div>
     <form method="POST" action="/escolas/<%= escola.id %>?_method=DELETE" data-confirm="Eliminar definitivamente <%= escola.nome %>?">
       <button type="submit" class="btn btn-danger-ghost btn-sm"><i class="ico ico-trash-can"></i> Eliminar escola</button>
